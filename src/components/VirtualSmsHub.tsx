@@ -44,16 +44,31 @@ const COUNTRIES: { name: SmsProductItem["country"]; dialCode: string }[] = [
     { name: "Netherlands", dialCode: "+31" },
 ];
 
-const POPULAR_SERVICES = [
-    "WhatsApp",
-    "OpenAI",
-    "Google",
-    "Telegram",
-    "PayPal",
-    "Facebook",
-    "TikTok",
-    "Not Listed",
+const POPULAR_CHIPS = [
+    { label: "WhatsApp", keywords: ["whatsapp"] },
+    { label: "OpenAI", keywords: ["openai", "chatgpt"] },
+    { label: "Google", keywords: ["google", "gmail"] },
+    { label: "Telegram", keywords: ["telegram"] },
+    { label: "PayPal", keywords: ["paypal"] },
+    { label: "Facebook", keywords: ["facebook"] },
+    { label: "TikTok", keywords: ["tiktok"] },
+    { label: "Not Listed", keywords: ["not listed", "other"] },
 ];
+
+function findMatchingService(
+    services: SmspoolServiceOption[],
+    keywords: string[]
+): SmspoolServiceOption | null {
+    for (const kw of keywords) {
+        const exact = services.find((s) => s.name.toLowerCase() === kw);
+        if (exact) return exact;
+    }
+    for (const kw of keywords) {
+        const partial = services.find((s) => s.name.toLowerCase().includes(kw));
+        if (partial) return partial;
+    }
+    return null;
+}
 
 interface VirtualSmsHubProps {
     userId: string;
@@ -74,7 +89,8 @@ export function VirtualSmsHub({
         useState<SmsProductItem["country"]>("United States");
     const [services, setServices] = useState<SmspoolServiceOption[]>([]);
     const [loadingServices, setLoadingServices] = useState(true);
-    const [selectedService, setSelectedService] = useState<string>("WhatsApp");
+    const [selectedService, setSelectedService] =
+        useState<SmspoolServiceOption | null>(null);
     const [localSearch, setLocalSearch] = useState("");
 
     const [livePrice, setLivePrice] = useState<{
@@ -93,7 +109,7 @@ export function VirtualSmsHub({
     const [syncing, setSyncing] = useState(false);
     const [copiedId, setCopiedId] = useState<string | null>(null);
 
-    // Load live SMSPool service catalog once
+    // Load live SMSPool service catalog once and default to WhatsApp's exact ID
     useEffect(() => {
         let active = true;
         async function loadServices() {
@@ -104,14 +120,12 @@ export function VirtualSmsHub({
                 )()) as SmspoolServiceOption[];
                 if (active && Array.isArray(list) && list.length > 0) {
                     setServices(list);
+                    const defaultSvc =
+                        findMatchingService(list, ["whatsapp"]) || list[0];
+                    setSelectedService(defaultSvc);
                 }
             } catch {
-                // Fallback to popular services if API is temporarily unreachable
-                if (active) {
-                    setServices(
-                        POPULAR_SERVICES.map((name) => ({ id: name, name }))
-                    );
-                }
+                // Keep empty if API is temporarily unreachable
             } finally {
                 if (active) setLoadingServices(false);
             }
@@ -122,7 +136,7 @@ export function VirtualSmsHub({
         };
     }, []);
 
-    // Fetch live Naira price whenever country or service changes
+    // Fetch live Naira price using the exact SMSPool service ID
     useEffect(() => {
         if (!selectedCountry || !selectedService) return;
         let active = true;
@@ -139,7 +153,7 @@ export function VirtualSmsHub({
                         message: string | null;
                     }>
                 )({
-                    data: { country: selectedCountry, service: selectedService },
+                    data: { country: selectedCountry, service: selectedService.id },
                 })) as {
                     available: boolean;
                     ngnPrice: number;
@@ -204,6 +218,15 @@ export function VirtualSmsHub({
         setTimeout(() => setCopiedId(null), 2000);
     }
 
+    const resolvedChips = useMemo(() => {
+        return POPULAR_CHIPS.map((chip) => ({
+            label: chip.label,
+            option: findMatchingService(services, chip.keywords),
+        })).filter((c): c is { label: string; option: SmspoolServiceOption } =>
+            Boolean(c.option)
+        );
+    }, [services]);
+
     const query = (localSearch || globalSearchQuery).trim().toLowerCase();
     const filteredServices = useMemo(() => {
         if (!query) return services.slice(0, 30);
@@ -214,9 +237,8 @@ export function VirtualSmsHub({
 
     const activeCountryObj =
         COUNTRIES.find((c) => c.name === selectedCountry) || COUNTRIES[0];
-    const itemCode = `${selectedCountry.toLowerCase().replace(/\s+/g, "-")}-${selectedService
-        .toLowerCase()
-        .replace(/\s+/g, "-")}`;
+    const itemCode = `${selectedCountry.toLowerCase().replace(/\s+/g, "-")}-${selectedService?.id || "none"
+        }`;
 
     return (
         <div className="space-y-6">
@@ -322,7 +344,7 @@ export function VirtualSmsHub({
             </div>
 
             {/* Live Order Builder */}
-            <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] space-y-5">
+            <div className="space-y-5 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
                 <div>
                     <h2 className="text-xl font-extrabold text-white">
                         Virtual Non-VoIP Numbers (₦)
@@ -360,17 +382,17 @@ export function VirtualSmsHub({
                     </p>
 
                     <div className="flex flex-wrap gap-1.5">
-                        {POPULAR_SERVICES.map((name) => (
+                        {resolvedChips.map(({ label, option }) => (
                             <button
-                                key={name}
+                                key={label}
                                 type="button"
-                                onClick={() => setSelectedService(name)}
-                                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${selectedService === name
+                                onClick={() => setSelectedService(option)}
+                                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${selectedService?.id === option.id
                                         ? "border border-[#00F59B] bg-[#00F59B]/15 text-[#00F59B]"
                                         : "border border-white/[0.07] bg-[#050A15] text-slate-300 hover:text-white"
                                     }`}
                             >
-                                {name}
+                                {label}
                             </button>
                         ))}
                     </div>
@@ -398,7 +420,11 @@ export function VirtualSmsHub({
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            setSelectedService("Not Listed");
+                                            const fallback = findMatchingService(services, [
+                                                "not listed",
+                                                "other",
+                                            ]);
+                                            if (fallback) setSelectedService(fallback);
                                             setLocalSearch("");
                                         }}
                                         className="font-bold text-[#00F59B] underline"
@@ -414,10 +440,10 @@ export function VirtualSmsHub({
                                             key={svc.id}
                                             type="button"
                                             onClick={() => {
-                                                setSelectedService(svc.name);
+                                                setSelectedService(svc);
                                                 setLocalSearch("");
                                             }}
-                                            className={`rounded-lg px-2.5 py-1.5 text-left text-xs transition ${selectedService === svc.name
+                                            className={`rounded-lg px-2.5 py-1.5 text-left text-xs transition ${selectedService?.id === svc.id
                                                     ? "bg-[#00F59B] font-bold text-[#040812]"
                                                     : "text-slate-200 hover:bg-white/[0.06]"
                                                 }`}
@@ -444,10 +470,10 @@ export function VirtualSmsHub({
                             </span>
                         </div>
                         <h3 className="text-base font-extrabold text-white">
-                            {selectedService}
+                            {selectedService?.name || "Loading..."}
                         </h3>
                         <p className="text-xs text-slate-400">
-                            {livePrice.loading
+                            {livePrice.loading || loadingServices
                                 ? "Checking live stock and Naira rate..."
                                 : livePrice.available
                                     ? "Instant 20-min OTP delivery · Auto-refund if undelivered"
@@ -457,45 +483,11 @@ export function VirtualSmsHub({
 
                     <div className="flex items-center gap-4">
                         <div className="text-right">
-                            {livePrice.loading ? (
+                            {livePrice.loading || loadingServices ? (
                                 <Loader2 className="h-5 w-5 animate-spin text-[#00F59B]" />
                             ) : livePrice.available ? (
                                 <span className="text-xl font-extrabold text-white">
                                     ₦{livePrice.ngnPrice.toLocaleString()}
                                 </span>
                             ) : (
-                                <span className="text-xs font-bold text-rose-400">
-                                    Unavailable
-                                </span>
-                            )}
-                        </div>
-
-                        <button
-                            type="button"
-                            disabled={
-                                livePrice.loading ||
-                                !livePrice.available ||
-                                payingCode === itemCode
-                            }
-                            onClick={() =>
-                                onOrderNumber({
-                                    code: itemCode,
-                                    country: activeCountryObj.name,
-                                    dialCode: activeCountryObj.dialCode,
-                                    service: selectedService,
-                                    apiService: selectedService,
-                                    mode: "otp",
-                                    price: livePrice.ngnPrice,
-                                    tag: "Non-VoIP SIM",
-                                })
-                            }
-                            className="rounded-xl bg-[#00F59B] px-4 py-2.5 text-xs font-bold text-[#040812] transition hover:opacity-95 disabled:opacity-40"
-                        >
-                            {payingCode === itemCode ? "Opening..." : "Get Number"}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-}
+                                <span className="text-xs font-bold text-rose-4
