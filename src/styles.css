@@ -216,3 +216,56 @@ body {
 .animate-float-slow {
   animation: ambient-float 5s ease-in-out infinite;
 }
+
+/* EspritAccess Dashboard Day Mode */
+.ea-light {
+  background-color: #f4f7fb !important;
+  color: #0f172a !important;
+}
+
+.ea-light header>div,
+.ea-light main [class*="bg-gradient-to-"],
+.ea-light main [class*="bg-[#081020]"],
+.ea-light nav {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06) !important;
+}
+
+.ea-light [class*="bg-[#050A15]"],
+.ea-light [class*="bg-black/60"] {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.ea-light .text-white {
+  color: #0f172a !important;
+}
+
+.ea-light .text-slate-100,
+.ea-light .text-slate-200,
+.ea-light .text-slate-300 {
+  color: #334155 !important;
+}
+
+.ea-light .text-slate-400,
+.ea-light .text-slate-500 {
+  color: #64748b !important;
+}
+
+.ea-light [class*="text-[#00F59B]"] {
+  color: #059669 !important;
+}
+
+.ea-light [class*="text-amber-300"],
+.ea-light [class*="text-amber-400"] {
+  color: #b45309 !important;
+}
+
+.ea-light [class*="bg-[#00F59B]"] {
+  color: #040812 !important;
+}
+
+.ea-light input {
+  color: #0f172a !important;
+}
