@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
     Smartphone,
     Search,
@@ -9,6 +9,8 @@ import {
     CheckCircle2,
     XCircle,
     Loader2,
+    ChevronDown,
+    Globe,
 } from "lucide-react";
 import {
     syncMySmsOrders,
@@ -35,39 +37,84 @@ export interface SmsProductItem {
     tag: string;
 }
 
-const COUNTRIES: { name: SmsProductItem["country"]; dialCode: string }[] = [
-    { name: "United States", dialCode: "+1" },
-    { name: "United Kingdom", dialCode: "+44" },
-    { name: "Canada", dialCode: "+1" },
-    { name: "Australia", dialCode: "+61" },
-    { name: "Germany", dialCode: "+49" },
-    { name: "Netherlands", dialCode: "+31" },
+const COUNTRIES: {
+    name: SmsProductItem["country"];
+    dialCode: string;
+    code: string;
+}[] = [
+        { name: "United States", dialCode: "+1", code: "US" },
+        { name: "United Kingdom", dialCode: "+44", code: "UK" },
+        { name: "Canada", dialCode: "+1", code: "CA" },
+        { name: "Australia", dialCode: "+61", code: "AU" },
+        { name: "Germany", dialCode: "+49", code: "DE" },
+        { name: "Netherlands", dialCode: "+31", code: "NL" },
+    ];
+
+const PRIORITY_SERVICE_KEYWORDS = [
+    "whatsapp",
+    "telegram",
+    "google",
+    "facebook",
+    "instagram",
+    "tiktok",
+    "twitter",
+    "snapchat",
+    "discord",
+    "linkedin",
+    "pinterest",
+    "reddit",
+    "tinder",
+    "bumble",
+    "hinge",
+    "badoo",
+    "okcupid",
+    "paypal",
+    "wise",
+    "revolut",
+    "cash app",
+    "venmo",
+    "zelle",
+    "payoneer",
+    "stripe",
+    "binance",
+    "bybit",
+    "kucoin",
+    "coinbase",
+    "okx",
+    "amazon",
+    "ebay",
+    "aliexpress",
+    "temu",
+    "walmart",
+    "etsy",
+    "shopify",
+    "fiverr",
+    "upwork",
+    "uber",
+    "bolt",
+    "airbnb",
+    "microsoft",
+    "yahoo",
+    "apple",
+    "openai",
+    "claude",
+    "github",
+    "netflix",
+    "spotify",
+    "gopay",
+    "blibli",
+    "not listed",
 ];
 
-const POPULAR_CHIPS = [
-    { label: "WhatsApp", keywords: ["whatsapp"] },
-    { label: "OpenAI", keywords: ["openai", "chatgpt"] },
-    { label: "Google", keywords: ["google", "gmail"] },
-    { label: "Telegram", keywords: ["telegram"] },
-    { label: "PayPal", keywords: ["paypal"] },
-    { label: "Facebook", keywords: ["facebook"] },
-    { label: "TikTok", keywords: ["tiktok"] },
-    { label: "Not Listed", keywords: ["not listed", "other"] },
-];
-
-function findMatchingService(
+function findServiceByKeyword(
     services: SmspoolServiceOption[],
-    keywords: string[]
-): SmspoolServiceOption | null {
-    for (const kw of keywords) {
-        const exact = services.find((s) => s.name.toLowerCase() === kw);
-        if (exact) return exact;
-    }
-    for (const kw of keywords) {
-        const partial = services.find((s) => s.name.toLowerCase().includes(kw));
-        if (partial) return partial;
-    }
-    return null;
+    keyword: string
+): SmspoolServiceOption | undefined {
+    const kw = keyword.toLowerCase();
+    return (
+        services.find((s) => s.name.toLowerCase() === kw) ||
+        services.find((s) => s.name.toLowerCase().includes(kw))
+    );
 }
 
 interface VirtualSmsHubProps {
@@ -87,11 +134,18 @@ export function VirtualSmsHub({
 }: VirtualSmsHubProps) {
     const [selectedCountry, setSelectedCountry] =
         useState<SmsProductItem["country"]>("United States");
+    const [countrySearch, setCountrySearch] = useState("");
+    const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
+
     const [services, setServices] = useState<SmspoolServiceOption[]>([]);
     const [loadingServices, setLoadingServices] = useState(true);
     const [selectedService, setSelectedService] =
         useState<SmspoolServiceOption | null>(null);
-    const [localSearch, setLocalSearch] = useState("");
+    const [serviceSearch, setServiceSearch] = useState("");
+    const [serviceDropdownOpen, setServiceDropdownOpen] = useState(false);
+
+    const countryBoxRef = useRef<HTMLDivElement | null>(null);
+    const serviceBoxRef = useRef<HTMLDivElement | null>(null);
 
     const [livePrice, setLivePrice] = useState<{
         loading: boolean;
@@ -109,7 +163,25 @@ export function VirtualSmsHub({
     const [syncing, setSyncing] = useState(false);
     const [copiedId, setCopiedId] = useState<string | null>(null);
 
-    // Load live SMSPool service catalog once and default to WhatsApp's exact ID
+    useEffect(() => {
+        function handleClickOutside(e: MouseEvent) {
+            if (
+                countryBoxRef.current &&
+                !countryBoxRef.current.contains(e.target as Node)
+            ) {
+                setCountryDropdownOpen(false);
+            }
+            if (
+                serviceBoxRef.current &&
+                !serviceBoxRef.current.contains(e.target as Node)
+            ) {
+                setServiceDropdownOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
     useEffect(() => {
         let active = true;
         async function loadServices() {
@@ -121,7 +193,7 @@ export function VirtualSmsHub({
                 if (active && Array.isArray(list) && list.length > 0) {
                     setServices(list);
                     const defaultSvc =
-                        findMatchingService(list, ["whatsapp"]) || list[0];
+                        findServiceByKeyword(list, "whatsapp") || list[0];
                     setSelectedService(defaultSvc);
                 }
             } catch {
@@ -136,9 +208,9 @@ export function VirtualSmsHub({
         };
     }, []);
 
-    // Fetch live Naira price using the exact SMSPool service ID
     useEffect(() => {
         if (!selectedCountry || !selectedService) return;
+        const serviceId = selectedService.id;
         let active = true;
 
         async function checkPrice() {
@@ -153,7 +225,7 @@ export function VirtualSmsHub({
                         message: string | null;
                     }>
                 )({
-                    data: { country: selectedCountry, service: selectedService.id },
+                    data: { country: selectedCountry, service: serviceId },
                 })) as {
                     available: boolean;
                     ngnPrice: number;
@@ -186,7 +258,6 @@ export function VirtualSmsHub({
         };
     }, [selectedCountry, selectedService]);
 
-    // 8-second live OTP inbox polling
     async function refreshInbox() {
         if (!userId) return;
         setSyncing(true);
@@ -218,22 +289,44 @@ export function VirtualSmsHub({
         setTimeout(() => setCopiedId(null), 2000);
     }
 
-    const resolvedChips = useMemo(() => {
-        return POPULAR_CHIPS.map((chip) => ({
-            label: chip.label,
-            option: findMatchingService(services, chip.keywords),
-        })).filter((c): c is { label: string; option: SmspoolServiceOption } =>
-            Boolean(c.option)
+    const filteredCountries = useMemo(() => {
+        const q = countrySearch.trim().toLowerCase();
+        if (!q) return COUNTRIES;
+        return COUNTRIES.filter(
+            (c) =>
+                c.name.toLowerCase().includes(q) ||
+                c.code.toLowerCase().includes(q) ||
+                c.dialCode.includes(q)
         );
+    }, [countrySearch]);
+
+    const orderedServices = useMemo(() => {
+        if (services.length === 0) return [];
+        const seen = new Set<string>();
+        const pinned: SmspoolServiceOption[] = [];
+
+        for (const kw of PRIORITY_SERVICE_KEYWORDS) {
+            const match = findServiceByKeyword(services, kw);
+            if (match && !seen.has(match.id)) {
+                seen.add(match.id);
+                pinned.push(match);
+            }
+        }
+
+        const rest = services.filter((s) => !seen.has(s.id));
+        return [...pinned, ...rest];
     }, [services]);
 
-    const query = (localSearch || globalSearchQuery).trim().toLowerCase();
+    const activeServiceQuery = (serviceSearch || globalSearchQuery)
+        .trim()
+        .toLowerCase();
+
     const filteredServices = useMemo(() => {
-        if (!query) return services.slice(0, 30);
-        return services
-            .filter((s) => s.name.toLowerCase().includes(query))
-            .slice(0, 40);
-    }, [services, query]);
+        if (!activeServiceQuery) return orderedServices.slice(0, 60);
+        return orderedServices
+            .filter((s) => s.name.toLowerCase().includes(activeServiceQuery))
+            .slice(0, 60);
+    }, [orderedServices, activeServiceQuery]);
 
     const activeCountryObj =
         COUNTRIES.find((c) => c.name === selectedCountry) || COUNTRIES[0];
@@ -242,7 +335,6 @@ export function VirtualSmsHub({
 
     return (
         <div className="space-y-6">
-            {/* Live OTP Inbox */}
             <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -343,121 +435,164 @@ export function VirtualSmsHub({
                 )}
             </div>
 
-            {/* Live Order Builder */}
             <div className="space-y-5 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
                 <div>
                     <h2 className="text-xl font-extrabold text-white">
-                        Virtual Non-VoIP Numbers (₦)
+                        Buy Virtual Non-VoIP Number (₦)
                     </h2>
                     <p className="text-xs text-slate-400">
-                        Select your country and search any app or website for live wholesale
-                        Naira pricing.
+                        Search your country and platform below for live wholesale Naira
+                        rates.
                     </p>
                 </div>
 
-                {/* Step 1: Country */}
-                <div className="space-y-2">
-                    <p className="text-xs font-bold text-slate-300">1. Choose Country</p>
-                    <div className="flex flex-wrap gap-1.5">
-                        {COUNTRIES.map((country) => (
-                            <button
-                                key={country.name}
-                                type="button"
-                                onClick={() => setSelectedCountry(country.name)}
-                                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${selectedCountry === country.name
-                                        ? "bg-[#00F59B] text-[#040812]"
-                                        : "border border-white/[0.08] bg-[#050A15] text-slate-300 hover:text-white"
-                                    }`}
-                            >
-                                {country.name} ({country.dialCode})
-                            </button>
-                        ))}
+                <div className="grid gap-4 md:grid-cols-2">
+                    <div ref={countryBoxRef} className="relative space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-300">
+                            1. Country
+                        </label>
+                        <div className="relative">
+                            <Globe className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00F59B]" />
+                            <input
+                                type="text"
+                                value={
+                                    countryDropdownOpen
+                                        ? countrySearch
+                                        : `${activeCountryObj.name} (${activeCountryObj.dialCode})`
+                                }
+                                onFocus={() => {
+                                    setCountrySearch("");
+                                    setCountryDropdownOpen(true);
+                                    setServiceDropdownOpen(false);
+                                }}
+                                onChange={(e) => {
+                                    setCountrySearch(e.target.value);
+                                    setCountryDropdownOpen(true);
+                                }}
+                                placeholder="Search country (US, UK, Canada...)"
+                                className="w-full rounded-xl border border-white/[0.1] bg-[#050A15] py-3 pl-9 pr-9 text-xs font-semibold text-white placeholder-slate-500 focus:border-[#00F59B]/60 focus:outline-none"
+                            />
+                            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        </div>
+
+                        {countryDropdownOpen && (
+                            <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-white/[0.1] bg-[#070E1C] p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)]">
+                                {filteredCountries.length === 0 ? (
+                                    <p className="px-3 py-2 text-xs text-slate-400">
+                                        No matching country.
+                                    </p>
+                                ) : (
+                                    filteredCountries.map((country) => (
+                                        <button
+                                            key={country.name}
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedCountry(country.name);
+                                                setCountrySearch("");
+                                                setCountryDropdownOpen(false);
+                                            }}
+                                            className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-semibold transition ${selectedCountry === country.name
+                                                    ? "bg-[#00F59B] text-[#040812]"
+                                                    : "text-slate-200 hover:bg-white/[0.06]"
+                                                }`}
+                                        >
+                                            <span>{country.name}</span>
+                                            <span
+                                                className={`font-mono text-[11px] ${selectedCountry === country.name
+                                                        ? "text-[#040812]/80"
+                                                        : "text-slate-400"
+                                                    }`}
+                                            >
+                                                {country.dialCode}
+                                            </span>
+                                        </button>
+                                    ))
+                                )}
+                            </div>
+                        )}
                     </div>
-                </div>
 
-                {/* Step 2: Search & Pick Service */}
-                <div className="space-y-3">
-                    <p className="text-xs font-bold text-slate-300">
-                        2. Choose App or Website
-                    </p>
+                    <div ref={serviceBoxRef} className="relative space-y-1.5">
+                        <label className="block text-xs font-bold text-slate-300">
+                            2. Service / App ({services.length || "1400"}+ available)
+                        </label>
+                        <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-400" />
+                            <input
+                                type="text"
+                                value={
+                                    serviceDropdownOpen
+                                        ? serviceSearch
+                                        : selectedService?.name || ""
+                                }
+                                onFocus={() => {
+                                    setServiceSearch("");
+                                    setServiceDropdownOpen(true);
+                                    setCountryDropdownOpen(false);
+                                }}
+                                onChange={(e) => {
+                                    setServiceSearch(e.target.value);
+                                    setServiceDropdownOpen(true);
+                                }}
+                                placeholder={
+                                    loadingServices
+                                        ? "Loading services..."
+                                        : "Search service (WhatsApp, OpenAI, PayPal...)"
+                                }
+                                className="w-full rounded-xl border border-white/[0.1] bg-[#050A15] py-3 pl-9 pr-9 text-xs font-semibold text-white placeholder-slate-500 focus:border-[#00F59B]/60 focus:outline-none"
+                            />
+                            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        </div>
 
-                    <div className="flex flex-wrap gap-1.5">
-                        {resolvedChips.map(({ label, option }) => (
-                            <button
-                                key={label}
-                                type="button"
-                                onClick={() => setSelectedService(option)}
-                                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${selectedService?.id === option.id
-                                        ? "border border-[#00F59B] bg-[#00F59B]/15 text-[#00F59B]"
-                                        : "border border-white/[0.07] bg-[#050A15] text-slate-300 hover:text-white"
-                                    }`}
-                            >
-                                {label}
-                            </button>
-                        ))}
-                    </div>
-
-                    <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <input
-                            type="text"
-                            value={localSearch}
-                            onChange={(e) => setLocalSearch(e.target.value)}
-                            placeholder={
-                                loadingServices
-                                    ? "Loading live services..."
-                                    : `Search ${services.length}+ apps & websites (e.g. OpenAI, PayPal, Uber)...`
-                            }
-                            className="w-full rounded-xl border border-white/[0.08] bg-[#050A15] py-2.5 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:border-[#00F59B]/50 focus:outline-none"
-                        />
-                    </div>
-
-                    {localSearch.trim().length > 0 && (
-                        <div className="max-h-48 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#050A15] p-2">
-                            {filteredServices.length === 0 ? (
-                                <p className="p-2 text-xs text-slate-400">
-                                    No exact match—try selecting{" "}
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            const fallback = findMatchingService(services, [
-                                                "not listed",
-                                                "other",
-                                            ]);
-                                            if (fallback) setSelectedService(fallback);
-                                            setLocalSearch("");
-                                        }}
-                                        className="font-bold text-[#00F59B] underline"
-                                    >
-                                        Not Listed
-                                    </button>
-                                    .
-                                </p>
-                            ) : (
-                                <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
-                                    {filteredServices.map((svc) => (
+                        {serviceDropdownOpen && (
+                            <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-white/[0.1] bg-[#070E1C] p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)]">
+                                {loadingServices ? (
+                                    <p className="px-3 py-2 text-xs text-slate-400">
+                                        Loading live services...
+                                    </p>
+                                ) : filteredServices.length === 0 ? (
+                                    <p className="px-3 py-2 text-xs text-slate-400">
+                                        No match found. Try searching{" "}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const fallback =
+                                                    findServiceByKeyword(services, "not listed") ||
+                                                    findServiceByKeyword(services, "other");
+                                                if (fallback) setSelectedService(fallback);
+                                                setServiceSearch("");
+                                                setServiceDropdownOpen(false);
+                                            }}
+                                            className="font-bold text-[#00F59B] underline"
+                                        >
+                                            Not Listed
+                                        </button>
+                                        .
+                                    </p>
+                                ) : (
+                                    filteredServices.map((svc) => (
                                         <button
                                             key={svc.id}
                                             type="button"
                                             onClick={() => {
                                                 setSelectedService(svc);
-                                                setLocalSearch("");
+                                                setServiceSearch("");
+                                                setServiceDropdownOpen(false);
                                             }}
-                                            className={`rounded-lg px-2.5 py-1.5 text-left text-xs transition ${selectedService?.id === svc.id
+                                            className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition ${selectedService?.id === svc.id
                                                     ? "bg-[#00F59B] font-bold text-[#040812]"
                                                     : "text-slate-200 hover:bg-white/[0.06]"
                                                 }`}
                                         >
-                                            {svc.name}
+                                            <span>{svc.name}</span>
                                         </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    )}
+                                    ))
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
 
-                {/* Step 3: Live Price & Checkout Card */}
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#00F59B]/25 bg-[#050A15] p-4">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2 text-xs font-bold text-[#00F59B]">
@@ -470,7 +605,7 @@ export function VirtualSmsHub({
                             </span>
                         </div>
                         <h3 className="text-base font-extrabold text-white">
-                            {selectedService?.name || "Loading..."}
+                            {selectedService?.name || "Select a service"}
                         </h3>
                         <p className="text-xs text-slate-400">
                             {livePrice.loading || loadingServices
@@ -490,4 +625,41 @@ export function VirtualSmsHub({
                                     ₦{livePrice.ngnPrice.toLocaleString()}
                                 </span>
                             ) : (
-                                <span className="text-xs font-bold text-rose-4
+                                <span className="text-xs font-bold text-rose-400">
+                                    Unavailable
+                                </span>
+                            )}
+                        </div>
+
+                        <button
+                            type="button"
+                            disabled={
+                                loadingServices ||
+                                livePrice.loading ||
+                                !livePrice.available ||
+                                !selectedService ||
+                                payingCode === itemCode
+                            }
+                            onClick={() => {
+                                if (!selectedService) return;
+                                onOrderNumber({
+                                    code: itemCode,
+                                    country: activeCountryObj.name,
+                                    dialCode: activeCountryObj.dialCode,
+                                    service: selectedService.name,
+                                    apiService: selectedService.id,
+                                    mode: "otp",
+                                    price: livePrice.ngnPrice,
+                                    tag: "Non-VoIP SIM",
+                                });
+                            }}
+                            className="rounded-xl bg-[#00F59B] px-5 py-2.5 text-xs font-bold text-[#040812] transition hover:opacity-95 disabled:opacity-40"
+                        >
+                            {payingCode === itemCode ? "Opening..." : "Get Number"}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
