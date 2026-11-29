@@ -38,6 +38,11 @@ export interface SmsOrderRecord {
     created_at: string;
 }
 
+export interface SmspoolServiceOption {
+    id: string;
+    name: string;
+}
+
 /**
  * 1. Verifies Paystack payment -> buys number from SMSPool -> saves to sms_orders
  */
@@ -56,7 +61,6 @@ export const finalizeSmsOrder = createServerFn({ method: "POST" })
         const supabase = getSupabaseAdmin();
         const smspoolKey = getSmspoolKey();
 
-        // Prevent duplicate provisioning for the same Paystack reference
         const { data: existing } = await supabase
             .from("sms_orders")
             .select("*")
@@ -65,7 +69,6 @@ export const finalizeSmsOrder = createServerFn({ method: "POST" })
 
         if (existing) return existing as SmsOrderRecord;
 
-        // Verify Paystack payment if secret key is configured
         const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
         if (paystackSecret) {
             const verifyRes = await fetch(
@@ -83,7 +86,6 @@ export const finalizeSmsOrder = createServerFn({ method: "POST" })
             }
         }
 
-        // Request number from SMSPool
         const form = new URLSearchParams({
             key: smspoolKey,
             country: data.country,
@@ -185,7 +187,6 @@ export const syncMySmsOrders = createServerFn({ method: "POST" })
                         full_sms?: string;
                     };
 
-                    // SMSPool status: 1 = pending, 2 = expired, 3 = completed, 4 = resend
                     if (checkData.status === 3 && checkData.sms) {
                         const { data: refreshed } = await supabase
                             .from("sms_orders")
@@ -220,4 +221,100 @@ export const syncMySmsOrders = createServerFn({ method: "POST" })
         }
 
         return updatedOrders;
+    });
+
+let cachedServices: SmspoolServiceOption[] | null = null;
+let cachedServicesAt = 0;
+
+/**
+ * 3. Fetches the full live service list from SMSPool (cached 10 mins)
+ */
+export const listSmspoolServices = createServerFn({ method: "GET" }).handler(
+    async () => {
+        const now = Date.now();
+        if (cachedServices && now - cachedServicesAt < 10 * 60 * 1000) {
+            return cachedServices;
+        }
+
+        const smspoolKey = getSmspoolKey();
+        const res = await fetch(`${SMSPOOL_BASE}/service/retrieve_all`, {
+            headers: { Authorization: `Bearer ${smspoolKey}` },
+        });
+
+        if (!res.ok) {
+            throw new Error("Could not load services from SMSPool.");
+        }
+
+        const raw = (await res.json()) as Array<{
+            ID?: number | string;
+            id?: number | string;
+            name?: string;
+        }>;
+
+        const list: SmspoolServiceOption[] = Array.isArray(raw)
+            ? raw
+                .filter((item) => item?.name)
+                .map((item) => ({
+                    id: String(item.ID ?? item.id ?? item.name),
+                    name: String(item.name),
+                }))
+            : [];
+
+        cachedServices = list;
+        cachedServicesAt = now;
+        return list;
+    }
+);
+
+/**
+ * 4. Checks live USD price for a country + service and converts to NGN with markup
+ */
+export const getSmspoolLivePrice = createServerFn({ method: "POST" })
+    .validator((data: { country: string; service: string }) => data)
+    .handler(async ({ data }) => {
+        const smspoolKey = getSmspoolKey();
+        const rate = Number(process.env.USD_TO_NGN_RATE || 1400);
+        const profitNgn = Number(process.env.SMS_PROFIT_NGN || 450);
+
+        const form = new URLSearchParams({
+            key: smspoolKey,
+            country: data.country,
+            service: data.service,
+        });
+
+        const res = await fetch(`${SMSPOOL_BASE}/request/price`, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${smspoolKey}`,
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: form.toString(),
+        });
+
+        const json = (await res.json()) as {
+            price?: string | number;
+            high_price?: string | number;
+            success?: number;
+            message?: string;
+        };
+
+        const usdPrice = Number(json.price ?? json.high_price ?? 0);
+        if (!usdPrice || Number.isNaN(usdPrice) || usdPrice <= 0) {
+            return {
+                available: false,
+                usdPrice: 0,
+                ngnPrice: 0,
+                message: json.message || "Currently out of stock for this country.",
+            };
+        }
+
+        const rawNgn = usdPrice * rate + profitNgn;
+        const ngnPrice = Math.ceil(rawNgn / 50) * 50;
+
+        return {
+            available: true,
+            usdPrice,
+            ngnPrice,
+            message: null,
+        };
     });
