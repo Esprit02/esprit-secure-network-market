@@ -9,8 +9,12 @@ import {
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PAYSTACK_PUBLIC_KEY, generateReference } from "@/lib/paystack";
-import { VirtualSmsHub } from "@/components/VirtualSmsHub";
+import {
+  VirtualSmsHub,
+  type SmsProductItem,
+} from "@/components/VirtualSmsHub";
 import { PublicDomainBooks } from "@/components/PublicDomainBooks";
+import { finalizeSmsOrder } from "@/lib/sms.functions";
 import {
   finalizePaystackOrder,
   listMyKeys,
@@ -287,8 +291,8 @@ function ScrollFloat({
       ref={ref}
       style={{ transitionDelay: `${delay}ms` }}
       className={`transform transition-all duration-700 ease-out ${visible
-          ? "translate-y-0 scale-100 opacity-100"
-          : "translate-y-6 scale-[0.99] opacity-0"
+        ? "translate-y-0 scale-100 opacity-100"
+        : "translate-y-6 scale-[0.99] opacity-0"
         } ${className}`}
     >
       {children}
@@ -409,6 +413,7 @@ function DashboardPage() {
   const [payingCode, setPayingCode] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [smsRefreshTick, setSmsRefreshTick] = useState(0);
 
   // Security & Settings states
   const [generatedPass, setGeneratedPass] = useState(() =>
@@ -611,6 +616,85 @@ function DashboardPage() {
     }
   }
 
+  async function handleSmsCheckout(item: SmsProductItem) {
+    if (!user?.email) return;
+    setPayingCode(item.code);
+    setStatusMessage(null);
+
+    const publicKey =
+      PAYSTACK_PUBLIC_KEY || import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
+    if (!publicKey) {
+      setStatusMessage("Paystack public key is missing.");
+      setPayingCode(null);
+      return;
+    }
+
+    try {
+      await ensurePaystackScript();
+      const PaystackPop = getPaystackInline();
+      if (!PaystackPop) {
+        setStatusMessage("Paystack popup was blocked.");
+        setPayingCode(null);
+        return;
+      }
+
+      const reference = generateReference();
+      const handler = PaystackPop.setup({
+        key: publicKey,
+        email: user.email,
+        amount: item.price * 100,
+        currency: "NGN",
+        ref: reference,
+        callback: (response: { reference: string }) => {
+          void (async () => {
+            try {
+              await (
+                finalizeSmsOrder as (args: {
+                  data: {
+                    reference: string;
+                    userId: string;
+                    country: string;
+                    service: string;
+                    mode: "otp" | "rental";
+                    amountNgn: number;
+                  };
+                }) => Promise<unknown>
+              )({
+                data: {
+                  reference: response.reference,
+                  userId: user.id,
+                  country: item.country,
+                  service: item.apiService,
+                  mode: item.mode,
+                  amountNgn: item.price,
+                },
+              });
+              setStatusMessage(
+                `Number provisioned for ${item.country} (${item.service}). Check your Live OTP Inbox above.`
+              );
+              setSmsRefreshTick((t) => t + 1);
+            } catch (err: unknown) {
+              const detail =
+                err instanceof Error ? err.message : "SMS provisioning failed.";
+              setStatusMessage(
+                `Payment received (${response.reference}), but SMS provisioning failed: ${detail}`
+              );
+            } finally {
+              setPayingCode(null);
+            }
+          })();
+        },
+        onClose: () => setPayingCode(null),
+      });
+      handler.openIframe();
+    } catch (err: unknown) {
+      setStatusMessage(
+        err instanceof Error ? err.message : "Unable to open Paystack."
+      );
+      setPayingCode(null);
+    }
+  }
+
   async function handleSignOut() {
     await supabase.auth.signOut();
     await navigate({ to: "/auth" });
@@ -756,14 +840,14 @@ function DashboardPage() {
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_12%_10%,rgba(0,245,155,0.09),transparent_40%),radial-gradient(circle_at_88%_25%,rgba(245,158,11,0.06),transparent_38%),radial-gradient(circle_at_50%_92%,rgba(16,185,129,0.07),transparent_44%)]" />
 
       <header className="relative z-40 mx-auto w-full max-w-6xl px-4 pt-4 pb-2 sm:px-6">
-        <div className="relative flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#081020]/90 px-3.5 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:px-4">
-          <div className="flex shrink-0 items-center gap-2">
+        <div className="relative flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#081020]/90 px-3 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:gap-3 sm:px-4">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               aria-label="Toggle Navigation Menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-[#050A15] text-slate-100 transition hover:border-[#00F59B]/45 hover:text-[#00F59B]"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-[#050A15] text-slate-100 transition hover:border-[#00F59B]/45 hover:text-[#00F59B] sm:h-10 sm:w-10"
             >
               {menuOpen ? (
                 <X className="h-5 w-5 text-amber-400" />
@@ -776,13 +860,13 @@ function DashboardPage() {
               type="button"
               aria-label="Go Back"
               onClick={handleGoBack}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#050A15] px-3 text-xs font-semibold text-slate-200 transition hover:border-[#00F59B]/45 hover:text-[#00F59B]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#050A15] px-2.5 text-xs font-semibold text-slate-200 transition hover:border-[#00F59B]/45 hover:text-[#00F59B] sm:h-10 sm:px-3"
             >
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Back</span>
             </button>
 
-            <Link to="/" className="group flex items-center gap-2 pl-1">
+            <Link to="/" className="group flex items-center gap-2 pl-0.5">
               <img
                 src="/favicon.png"
                 alt="EspritAccess"
@@ -797,14 +881,14 @@ function DashboardPage() {
             </Link>
           </div>
 
-          <div className="relative min-w-0 max-w-md flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search country, VPN, SMS numbers, books..."
-              className="w-full rounded-full border border-white/[0.08] bg-[#050A15] py-2 pl-10 pr-4 text-xs text-white placeholder-slate-500 transition focus:border-[#00F59B]/50 focus:outline-none"
+              placeholder="Search VPN, SMS, books..."
+              className="w-full rounded-full border border-white/[0.08] bg-[#050A15] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 transition focus:border-[#00F59B]/50 focus:outline-none"
             />
           </div>
 
@@ -826,7 +910,7 @@ function DashboardPage() {
               type="button"
               aria-label="Notifications"
               onClick={() => selectTab("notifications")}
-              className="relative rounded-full border border-white/[0.08] bg-[#050A15] p-2 text-slate-200 transition hover:border-amber-400/40"
+              className="relative hidden rounded-full border border-white/[0.08] bg-[#050A15] p-2 text-slate-200 transition hover:border-amber-400/40 sm:inline-flex"
             >
               <Bell className="h-4 w-4" />
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-orange-500" />
@@ -836,10 +920,10 @@ function DashboardPage() {
               type="button"
               aria-label="Sign Out"
               onClick={() => void handleSignOut()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#050A15] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-rose-400/40 hover:text-white"
+              className="hidden items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#050A15] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-rose-400/40 hover:text-white sm:inline-flex"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <span>Sign Out</span>
             </button>
           </div>
 
@@ -858,7 +942,7 @@ function DashboardPage() {
                 </span>
               </div>
 
-              <div className="max-h-[62vh] space-y-1 overflow-y-auto pr-0.5">
+              <div className="max-h-[58vh] space-y-1 overflow-y-auto pr-0.5">
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
@@ -868,8 +952,8 @@ function DashboardPage() {
                       type="button"
                       onClick={() => selectTab(item.id)}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition ${isActive
-                          ? "bg-[#00F59B] text-[#040812] shadow-[0_0_16px_rgba(0,245,155,0.25)]"
-                          : "border border-transparent text-slate-200 hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
+                        ? "bg-[#00F59B] text-[#040812] shadow-[0_0_16px_rgba(0,245,155,0.25)]"
+                        : "border border-transparent text-slate-200 hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
                         }`}
                     >
                       <span className="flex items-center gap-2.5">
@@ -882,8 +966,8 @@ function DashboardPage() {
                       {item.badge && (
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive
-                              ? "bg-[#040812] text-[#00F59B]"
-                              : "bg-orange-500 text-white"
+                            ? "bg-[#040812] text-[#00F59B]"
+                            : "bg-orange-500 text-white"
                             }`}
                         >
                           {item.badge}
@@ -914,6 +998,18 @@ function DashboardPage() {
                   <MessageCircle className="h-4 w-4" />
                   WhatsApp Support
                 </a>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void handleSignOut();
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-400 transition hover:bg-rose-500/20"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign Out
+                </button>
               </div>
             </nav>
           )}
@@ -1299,18 +1395,14 @@ function DashboardPage() {
           </ScrollFloat>
         )}
 
-        {activeTab === "sms" && (
+        {activeTab === "sms" && user && (
           <ScrollFloat>
             <VirtualSmsHub
+              userId={user.id}
               globalSearchQuery={searchQuery}
               payingCode={payingCode}
-              onOrderNumber={(item) =>
-                void handleCheckout(
-                  "standard_monthly",
-                  `${item.country} SMS (${item.service})`,
-                  item.price
-                )
-              }
+              refreshTrigger={smsRefreshTick}
+              onOrderNumber={(item) => void handleSmsCheckout(item)}
             />
           </ScrollFloat>
         )}
@@ -1335,8 +1427,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setBillingCycle("monthly")}
                     className={`rounded-lg px-3 py-1.5 transition ${billingCycle === "monthly"
-                        ? "bg-[#00F59B] text-[#040812]"
-                        : "text-slate-300 hover:text-white"
+                      ? "bg-[#00F59B] text-[#040812]"
+                      : "text-slate-300 hover:text-white"
                       }`}
                   >
                     Monthly
@@ -1345,8 +1437,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setBillingCycle("yearly")}
                     className={`rounded-lg px-3 py-1.5 transition ${billingCycle === "yearly"
-                        ? "bg-[#00F59B] text-[#040812]"
-                        : "text-slate-300 hover:text-white"
+                      ? "bg-[#00F59B] text-[#040812]"
+                      : "text-slate-300 hover:text-white"
                       }`}
                   >
                     Yearly
@@ -1364,8 +1456,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setSelectedCountry(country)}
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${selectedCountry === country
-                        ? "bg-[#00F59B] text-[#040812]"
-                        : "border border-white/[0.08] bg-[#081020] text-slate-300 hover:text-white"
+                      ? "bg-[#00F59B] text-[#040812]"
+                      : "border border-white/[0.08] bg-[#081020] text-slate-300 hover:text-white"
                       }`}
                   >
                     {country}
@@ -1387,8 +1479,8 @@ function DashboardPage() {
                       <div
                         key={plan.planType}
                         className={`flex flex-col justify-between rounded-3xl border p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)] ${isHighlighted
-                            ? "border-[#00F59B]/45 bg-gradient-to-b from-[#0D1D34] to-[#060B16]"
-                            : "border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95"
+                          ? "border-[#00F59B]/45 bg-gradient-to-b from-[#0D1D34] to-[#060B16]"
+                          : "border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95"
                           }`}
                       >
                         <div>
@@ -1694,71 +1786,92 @@ function DashboardPage() {
 
         {activeTab === "settings" && (
           <ScrollFloat>
-            <div className="grid gap-6 md:grid-cols-2">
-              <form
-                onSubmit={(e) => void handleUpdateProfile(e)}
-                className="space-y-4 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
-              >
-                <h2 className="text-lg font-extrabold text-white">
-                  Profile Details
-                </h2>
-                <div>
-                  <label className="block text-xs text-slate-400">Email</label>
-                  <input
-                    type="email"
-                    disabled
-                    value={user?.email || ""}
-                    className="mt-1 w-full rounded-xl border border-white/[0.07] bg-[#050A15] px-3.5 py-2 text-xs text-slate-400"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400">
-                    Display Name
-                  </label>
-                  <input
-                    type="text"
-                    value={fullNameInput}
-                    onChange={(e) => setFullNameInput(e.target.value)}
-                    placeholder={displayName}
-                    className="mt-1 w-full rounded-xl border border-white/[0.08] bg-[#050A15] px-3.5 py-2 text-xs text-white focus:border-[#00F59B]/50 focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={savingSettings}
-                  className="rounded-xl bg-[#00F59B] px-4 py-2 text-xs font-bold text-[#040812] disabled:opacity-50"
+            <div className="space-y-6">
+              <div className="grid gap-6 md:grid-cols-2">
+                <form
+                  onSubmit={(e) => void handleUpdateProfile(e)}
+                  className="space-y-4 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
                 >
-                  {savingSettings ? "Saving..." : "Save Profile"}
-                </button>
-              </form>
+                  <h2 className="text-lg font-extrabold text-white">
+                    Profile Details
+                  </h2>
+                  <div>
+                    <label className="block text-xs text-slate-400">Email</label>
+                    <input
+                      type="email"
+                      disabled
+                      value={user?.email || ""}
+                      className="mt-1 w-full rounded-xl border border-white/[0.07] bg-[#050A15] px-3.5 py-2 text-xs text-slate-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-400">
+                      Display Name
+                    </label>
+                    <input
+                      type="text"
+                      value={fullNameInput}
+                      onChange={(e) => setFullNameInput(e.target.value)}
+                      placeholder={displayName}
+                      className="mt-1 w-full rounded-xl border border-white/[0.08] bg-[#050A15] px-3.5 py-2 text-xs text-white focus:border-[#00F59B]/50 focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingSettings}
+                    className="rounded-xl bg-[#00F59B] px-4 py-2 text-xs font-bold text-[#040812] disabled:opacity-50"
+                  >
+                    {savingSettings ? "Saving..." : "Save Profile"}
+                  </button>
+                </form>
 
-              <form
-                onSubmit={(e) => void handleUpdatePassword(e)}
-                className="space-y-4 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
-              >
-                <h2 className="text-lg font-extrabold text-white">
-                  Change Password
-                </h2>
+                <form
+                  onSubmit={(e) => void handleUpdatePassword(e)}
+                  className="space-y-4 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
+                >
+                  <h2 className="text-lg font-extrabold text-white">
+                    Change Password
+                  </h2>
+                  <div>
+                    <label className="block text-xs text-slate-400">
+                      New Password (min 8 chars)
+                    </label>
+                    <input
+                      type="password"
+                      value={newPasswordInput}
+                      onChange={(e) => setNewPasswordInput(e.target.value)}
+                      placeholder="Enter new password"
+                      className="mt-1 w-full rounded-xl border border-white/[0.08] bg-[#050A15] px-3.5 py-2 text-xs text-white focus:border-[#00F59B]/50 focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={savingSettings}
+                    className="rounded-xl border border-white/15 bg-[#050A15] px-4 py-2 text-xs font-bold text-white hover:border-[#00F59B]/40 disabled:opacity-50"
+                  >
+                    {savingSettings ? "Updating..." : "Update Password"}
+                  </button>
+                </form>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
                 <div>
-                  <label className="block text-xs text-slate-400">
-                    New Password (min 8 chars)
-                  </label>
-                  <input
-                    type="password"
-                    value={newPasswordInput}
-                    onChange={(e) => setNewPasswordInput(e.target.value)}
-                    placeholder="Enter new password"
-                    className="mt-1 w-full rounded-xl border border-white/[0.08] bg-[#050A15] px-3.5 py-2 text-xs text-white focus:border-[#00F59B]/50 focus:outline-none"
-                  />
+                  <h2 className="text-base font-extrabold text-white">
+                    Account Session
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Sign out of EspritAccess on this device.
+                  </p>
                 </div>
                 <button
-                  type="submit"
-                  disabled={savingSettings}
-                  className="rounded-xl border border-white/15 bg-[#050A15] px-4 py-2 text-xs font-bold text-white hover:border-[#00F59B]/40 disabled:opacity-50"
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-400 transition hover:bg-rose-500/20"
                 >
-                  {savingSettings ? "Updating..." : "Update Password"}
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign Out
                 </button>
-              </form>
+              </div>
             </div>
           </ScrollFloat>
         )}
