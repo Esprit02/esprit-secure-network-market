@@ -9,6 +9,8 @@ import {
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PAYSTACK_PUBLIC_KEY, generateReference } from "@/lib/paystack";
+import { VirtualSmsHub } from "@/components/VirtualSmsHub";
+import { PublicDomainBooks } from "@/components/PublicDomainBooks";
 import {
   finalizePaystackOrder,
   listMyKeys,
@@ -41,6 +43,7 @@ import {
   Zap,
   Globe,
   ArrowRight,
+  ArrowLeft,
   Mail,
   Sparkles,
   ExternalLink,
@@ -51,6 +54,8 @@ import {
   CheckCircle2,
   RefreshCw,
   Gauge,
+  Sun,
+  Moon,
 } from "lucide-react";
 
 export const Route = createFileRoute("/dashboard")({
@@ -77,14 +82,6 @@ type VpnCountryFilter =
   | "United States (US)"
   | "United Kingdom (UK)"
   | "Multi-Region";
-
-type BookNiche =
-  | "All"
-  | "Finance"
-  | "Health"
-  | "Self-Development"
-  | "Gospel"
-  | "Novel";
 
 interface OrderRecord {
   id: string;
@@ -290,325 +287,14 @@ function ScrollFloat({
       ref={ref}
       style={{ transitionDelay: `${delay}ms` }}
       className={`transform transition-all duration-700 ease-out ${visible
-        ? "translate-y-0 scale-100 opacity-100"
-        : "translate-y-6 scale-[0.99] opacity-0"
+          ? "translate-y-0 scale-100 opacity-100"
+          : "translate-y-6 scale-[0.99] opacity-0"
         } ${className}`}
     >
       {children}
     </div>
   );
 }
-
-const VIRTUAL_NUMBERS = [
-  {
-    code: "sms-us-wa",
-    country: "United States",
-    iso: "us",
-    dialCode: "+1",
-    sampleNumber: "+1 (415) 890-4421",
-    service: "WhatsApp / Business",
-    type: "One-Time OTP",
-    delivery: "Fast SMS Delivery",
-    successRate: "Standard Carrier Route",
-    price: 2500,
-    tag: "Popular",
-  },
-  {
-    code: "sms-uk-tg",
-    country: "United Kingdom",
-    iso: "gb",
-    dialCode: "+44",
-    sampleNumber: "+44 7700 900412",
-    service: "Telegram & Signal",
-    type: "One-Time OTP",
-    delivery: "Fast SMS Delivery",
-    successRate: "UK Carrier Route",
-    price: 3000,
-    tag: "UK Line",
-  },
-  {
-    code: "sms-us-ai",
-    country: "United States",
-    iso: "us",
-    dialCode: "+1",
-    sampleNumber: "+1 (646) 512-8830",
-    service: "OpenAI / ChatGPT / Claude / Discord",
-    type: "One-Time OTP",
-    delivery: "Fast SMS Delivery",
-    successRate: "US Carrier Route",
-    price: 2200,
-    tag: "US Line",
-  },
-  {
-    code: "sms-ca-google",
-    country: "Canada",
-    iso: "ca",
-    dialCode: "+1",
-    sampleNumber: "+1 (416) 555-0194",
-    service: "Google / Gmail / YouTube / X",
-    type: "One-Time OTP",
-    delivery: "Fast SMS Delivery",
-    successRate: "CA Carrier Route",
-    price: 2800,
-    tag: "CA Line",
-  },
-  {
-    code: "sms-uk-rent",
-    country: "United Kingdom",
-    iso: "gb",
-    dialCode: "+44",
-    sampleNumber: "+44 7911 123456",
-    service: "All Platforms (30-Day Rental)",
-    type: "Private Dedicated Line",
-    delivery: "Active for 30 Days",
-    successRate: "30-Day Rental",
-    price: 9500,
-    tag: "30-Day",
-  },
-  {
-    code: "sms-nl-fintech",
-    country: "Netherlands",
-    iso: "nl",
-    dialCode: "+31",
-    sampleNumber: "+31 6 2489 1104",
-    service: "PayPal / Wise / Stripe / TikTok OTP",
-    type: "One-Time OTP",
-    delivery: "Fast SMS Delivery",
-    successRate: "EU Carrier Route",
-    price: 3500,
-    tag: "EU Line",
-  },
-  {
-    code: "sms-de-social",
-    country: "Germany",
-    iso: "de",
-    dialCode: "+49",
-    sampleNumber: "+49 151 2345 6789",
-    service: "Instagram / Facebook / Microsoft",
-    type: "One-Time OTP",
-    delivery: "Fast SMS Delivery",
-    successRate: "DE Carrier Route",
-    price: 3200,
-    tag: "DE Line",
-  },
-  {
-    code: "sms-ng-local",
-    country: "Nigeria",
-    iso: "ng",
-    dialCode: "+234",
-    sampleNumber: "+234 809 412 8820",
-    service: "WhatsApp / Paystack / Local Apps",
-    type: "One-Time OTP",
-    delivery: "Fast SMS Delivery",
-    successRate: "NG Carrier Route",
-    price: 1800,
-    tag: "NG Line",
-  },
-];
-
-const BOOK_NICHES: BookNiche[] = [
-  "All",
-  "Finance",
-  "Health",
-  "Self-Development",
-  "Gospel",
-  "Novel",
-];
-
-// Public-domain / non-copyrighted classics
-const DIGITAL_PRODUCTS: {
-  code: string;
-  title: string;
-  author: string;
-  niche: Exclude<BookNiche, "All">;
-  license: string;
-  format: string;
-  rating: string;
-  price: number;
-  cover: string;
-  gradient: string;
-}[] = [
-    {
-      code: "pd-fin-1",
-      title: "The Richest Man in Babylon",
-      author: "George S. Clason (1926)",
-      niche: "Finance",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.9",
-      price: 1800,
-      cover: "https://covers.openlibrary.org/b/isbn/9780451205360-M.jpg",
-      gradient: "from-emerald-900/60 to-[#050811]",
-    },
-    {
-      code: "pd-fin-2",
-      title: "The Wealth of Nations (Selected Books)",
-      author: "Adam Smith (1776)",
-      niche: "Finance",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.8",
-      price: 2000,
-      cover: "https://covers.openlibrary.org/b/olid/OL7126402M-M.jpg",
-      gradient: "from-teal-900/60 to-[#050811]",
-    },
-    {
-      code: "pd-fin-3",
-      title: "The Science of Getting Rich",
-      author: "Wallace D. Wattles (1910)",
-      niche: "Finance",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.8",
-      price: 1500,
-      cover: "https://covers.openlibrary.org/b/olid/OL7064459M-M.jpg",
-      gradient: "from-amber-900/50 to-[#050811]",
-    },
-    {
-      code: "pd-hlt-1",
-      title: "How to Live: Rules for Healthful Living",
-      author: "Irving Fisher & Eugene Lyman Fisk (1915)",
-      niche: "Health",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.7",
-      price: 1800,
-      cover: "https://covers.openlibrary.org/b/olid/OL7051942M-M.jpg",
-      gradient: "from-cyan-900/60 to-[#050811]",
-    },
-    {
-      code: "pd-hlt-2",
-      title: "The Art of Longevity",
-      author: "Herman Lorinczi (1900)",
-      niche: "Health",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.7",
-      price: 1600,
-      cover: "https://covers.openlibrary.org/b/olid/OL23314586M-M.jpg",
-      gradient: "from-teal-900/60 to-[#050811]",
-    },
-    {
-      code: "pd-hlt-3",
-      title: "Power Through Repose",
-      author: "Annie Payson Call (1891)",
-      niche: "Health",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.8",
-      price: 1500,
-      cover: "https://covers.openlibrary.org/b/olid/OL7183294M-M.jpg",
-      gradient: "from-emerald-950/80 to-[#050811]",
-    },
-    {
-      code: "pd-dev-1",
-      title: "As a Man Thinketh",
-      author: "James Allen (1903)",
-      niche: "Self-Development",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.9",
-      price: 1500,
-      cover: "https://covers.openlibrary.org/b/olid/OL7044318M-M.jpg",
-      gradient: "from-[#0c162d] to-[#050811]",
-    },
-    {
-      code: "pd-dev-2",
-      title: "Self-Reliance & Selected Essays",
-      author: "Ralph Waldo Emerson (1841)",
-      niche: "Self-Development",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.8",
-      price: 1800,
-      cover: "https://covers.openlibrary.org/b/olid/OL7062381M-M.jpg",
-      gradient: "from-slate-900/80 to-[#050811]",
-    },
-    {
-      code: "pd-dev-3",
-      title: "Meditations",
-      author: "Marcus Aurelius (180 AD)",
-      niche: "Self-Development",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.9",
-      price: 1900,
-      cover: "https://covers.openlibrary.org/b/olid/OL7143589M-M.jpg",
-      gradient: "from-teal-950/80 to-[#050811]",
-    },
-    {
-      code: "pd-gos-1",
-      title: "The Pilgrim's Progress",
-      author: "John Bunyan (1678)",
-      niche: "Gospel",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.9",
-      price: 1800,
-      cover: "https://covers.openlibrary.org/b/olid/OL7119835M-M.jpg",
-      gradient: "from-amber-950/70 to-[#050811]",
-    },
-    {
-      code: "pd-gos-2",
-      title: "The Imitation of Christ",
-      author: "Thomas à Kempis (1418)",
-      niche: "Gospel",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.9",
-      price: 1800,
-      cover: "https://covers.openlibrary.org/b/olid/OL7095124M-M.jpg",
-      gradient: "from-emerald-950/70 to-[#050811]",
-    },
-    {
-      code: "pd-gos-3",
-      title: "My Utmost for His Highest",
-      author: "Oswald Chambers (1927)",
-      niche: "Gospel",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.9",
-      price: 2000,
-      cover: "https://covers.openlibrary.org/b/olid/OL7058412M-M.jpg",
-      gradient: "from-[#0c162d] to-[#050811]",
-    },
-    {
-      code: "pd-nov-1",
-      title: "Pride and Prejudice",
-      author: "Jane Austen (1813)",
-      niche: "Novel",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.9",
-      price: 1700,
-      cover: "https://covers.openlibrary.org/b/olid/OL7051218M-M.jpg",
-      gradient: "from-amber-950/60 to-[#050811]",
-    },
-    {
-      code: "pd-nov-2",
-      title: "The Count of Monte Cristo",
-      author: "Alexandre Dumas (1844)",
-      niche: "Novel",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.9",
-      price: 2200,
-      cover: "https://covers.openlibrary.org/b/olid/OL7087421M-M.jpg",
-      gradient: "from-rose-950/60 to-[#050811]",
-    },
-    {
-      code: "pd-nov-3",
-      title: "Great Expectations",
-      author: "Charles Dickens (1861)",
-      niche: "Novel",
-      license: "Public Domain",
-      format: "PDF + EPUB",
-      rating: "4.8",
-      price: 1800,
-      cover: "https://covers.openlibrary.org/b/olid/OL7079325M-M.jpg",
-      gradient: "from-teal-950/70 to-[#050811]",
-    },
-  ];
 
 const NAV_ITEMS: {
   id: TabKey;
@@ -633,7 +319,7 @@ const NAV_ITEMS: {
     },
     {
       id: "products",
-      label: "Public Domain Books",
+      label: "Books & Bestsellers",
       icon: BookOpen,
       accent: "text-emerald-300",
     },
@@ -710,14 +396,19 @@ function DashboardPage() {
   const [selectedCountry, setSelectedCountry] =
     useState<VpnCountryFilter>("All");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    if (typeof window !== "undefined") {
+      return (localStorage.getItem("ea_theme") as "dark" | "light") || "dark";
+    }
+    return "dark";
+  });
+  const [tabHistory, setTabHistory] = useState<TabKey[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [assignedKeys, setAssignedKeys] = useState<AssignedKeyRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [smsSearchQuery, setSmsSearchQuery] = useState("");
   const [payingCode, setPayingCode] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
-  const [selectedNiche, setSelectedNiche] = useState<BookNiche>("All");
 
   // Security & Settings states
   const [generatedPass, setGeneratedPass] = useState(() =>
@@ -775,6 +466,28 @@ function DashboardPage() {
       }
     } catch {
       // Fallback to orders state if listMyKeys fails
+    }
+  }
+
+  function toggleTheme() {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      localStorage.setItem("ea_theme", next);
+      return next;
+    });
+  }
+
+  function handleGoBack() {
+    if (tabHistory.length > 0) {
+      const prevTab = tabHistory[tabHistory.length - 1];
+      setTabHistory((prev) => prev.slice(0, -1));
+      setActiveTab(prevTab);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (activeTab !== "dashboard") {
+      setActiveTab("dashboard");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      void navigate({ to: "/" });
     }
   }
 
@@ -910,6 +623,9 @@ function DashboardPage() {
   }
 
   function selectTab(tab: TabKey) {
+    if (tab !== activeTab) {
+      setTabHistory((prev) => [...prev, activeTab]);
+    }
     setActiveTab(tab);
     setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -971,9 +687,7 @@ function DashboardPage() {
     const tier = plan.id as "standard" | "plus" | "pro";
     const defaultGb = tier === "pro" ? 30 : tier === "plus" ? 20 : 15;
     const country: VpnCountryFilter =
-      tier === "pro"
-        ? "United Kingdom (UK)"
-        : "United States (US)";
+      tier === "pro" ? "United Kingdom (UK)" : "United States (US)";
     const routeBadge =
       tier === "pro"
         ? "UK WireGuard Route"
@@ -1010,30 +724,6 @@ function DashboardPage() {
     return matchesCountry && matchesSearch;
   });
 
-  const filteredBooks = DIGITAL_PRODUCTS.filter((b) => {
-    const matchesNiche = selectedNiche === "All" || b.niche === selectedNiche;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesQuery =
-      !q ||
-      b.title.toLowerCase().includes(q) ||
-      b.author.toLowerCase().includes(q) ||
-      b.niche.toLowerCase().includes(q) ||
-      b.license.toLowerCase().includes(q);
-    return matchesNiche && matchesQuery;
-  });
-
-  const combinedSmsQuery = (smsSearchQuery || searchQuery).trim().toLowerCase();
-  const filteredNumbers = VIRTUAL_NUMBERS.filter((n) => {
-    if (!combinedSmsQuery) return true;
-    return (
-      n.country.toLowerCase().includes(combinedSmsQuery) ||
-      n.dialCode.toLowerCase().includes(combinedSmsQuery) ||
-      n.service.toLowerCase().includes(combinedSmsQuery) ||
-      n.type.toLowerCase().includes(combinedSmsQuery) ||
-      n.tag.toLowerCase().includes(combinedSmsQuery)
-    );
-  });
-
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#040812]">
@@ -1059,12 +749,15 @@ function DashboardPage() {
   }
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#040812] text-slate-100 antialiased selection:bg-[#00F59B]/25 selection:text-[#00F59B]">
+    <div
+      className={`relative min-h-screen w-full overflow-x-hidden bg-[#040812] text-slate-100 antialiased selection:bg-[#00F59B]/25 selection:text-[#00F59B] ${theme === "light" ? "ea-light" : ""
+        }`}
+    >
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_12%_10%,rgba(0,245,155,0.09),transparent_40%),radial-gradient(circle_at_88%_25%,rgba(245,158,11,0.06),transparent_38%),radial-gradient(circle_at_50%_92%,rgba(16,185,129,0.07),transparent_44%)]" />
 
       <header className="relative z-40 mx-auto w-full max-w-6xl px-4 pt-4 pb-2 sm:px-6">
         <div className="relative flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#081020]/90 px-3.5 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:px-4">
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               aria-label="Toggle Navigation Menu"
@@ -1079,7 +772,17 @@ function DashboardPage() {
               )}
             </button>
 
-            <Link to="/" className="group flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Go Back"
+              onClick={handleGoBack}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#050A15] px-3 text-xs font-semibold text-slate-200 transition hover:border-[#00F59B]/45 hover:text-[#00F59B]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">Back</span>
+            </button>
+
+            <Link to="/" className="group flex items-center gap-2 pl-1">
               <img
                 src="/favicon.png"
                 alt="EspritAccess"
@@ -1088,7 +791,7 @@ function DashboardPage() {
                 }}
                 className="h-8 w-8 rounded-lg border border-white/10 object-cover"
               />
-              <span className="hidden text-base font-extrabold tracking-tight text-white sm:inline">
+              <span className="hidden text-base font-extrabold tracking-tight text-white md:inline">
                 Esprit<span className="text-[#00F59B]">Access</span>
               </span>
             </Link>
@@ -1106,6 +809,19 @@ function DashboardPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              aria-label="Toggle Day and Night Mode"
+              onClick={toggleTheme}
+              className="rounded-full border border-white/[0.08] bg-[#050A15] p-2 text-slate-200 transition hover:border-[#00F59B]/40 hover:text-[#00F59B]"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Moon className="h-4 w-4 text-slate-700" />
+              )}
+            </button>
+
             <button
               type="button"
               aria-label="Notifications"
@@ -1152,8 +868,8 @@ function DashboardPage() {
                       type="button"
                       onClick={() => selectTab(item.id)}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition ${isActive
-                        ? "bg-[#00F59B] text-[#040812] shadow-[0_0_16px_rgba(0,245,155,0.25)]"
-                        : "border border-transparent text-slate-200 hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
+                          ? "bg-[#00F59B] text-[#040812] shadow-[0_0_16px_rgba(0,245,155,0.25)]"
+                          : "border border-transparent text-slate-200 hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
                         }`}
                     >
                       <span className="flex items-center gap-2.5">
@@ -1166,8 +882,8 @@ function DashboardPage() {
                       {item.badge && (
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive
-                            ? "bg-[#040812] text-[#00F59B]"
-                            : "bg-orange-500 text-white"
+                              ? "bg-[#040812] text-[#00F59B]"
+                              : "bg-orange-500 text-white"
                             }`}
                         >
                           {item.badge}
@@ -1293,8 +1009,7 @@ function DashboardPage() {
                     onClick={() => selectTab("subscriptions")}
                     className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#00F59B] hover:underline"
                   >
-                    Choose Country / Bundle{" "}
-                    <ArrowRight className="h-3 w-3" />
+                    Choose Country / Bundle <ArrowRight className="h-3 w-3" />
                   </button>
                 </div>
 
@@ -1439,7 +1154,7 @@ function DashboardPage() {
                       >
                         <span className="flex items-center gap-2.5">
                           <BookOpen className="h-4 w-4 text-emerald-300" />
-                          Public Domain Books
+                          Books &amp; Bestsellers
                         </span>
                         <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
                       </button>
@@ -1586,99 +1301,17 @@ function DashboardPage() {
 
         {activeTab === "sms" && (
           <ScrollFloat>
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-extrabold text-white">
-                    Virtual SMS Numbers
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Search across all countries, dial codes, and platforms for
-                    verification codes or 30-day rentals.
-                  </p>
-                </div>
-
-                <div className="relative w-full sm:w-80">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={smsSearchQuery}
-                    onChange={(e) => setSmsSearchQuery(e.target.value)}
-                    placeholder="Search country (US, UK, NG) or platform (WhatsApp, OpenAI)..."
-                    className="w-full rounded-xl border border-white/[0.1] bg-[#050A15] py-2.5 pl-10 pr-8 text-xs text-white placeholder-slate-500 transition focus:border-[#00F59B]/50 focus:outline-none"
-                  />
-                  {smsSearchQuery && (
-                    <button
-                      type="button"
-                      aria-label="Clear SMS Search"
-                      onClick={() => setSmsSearchQuery("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {filteredNumbers.length === 0 ? (
-                <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-6 text-center text-xs text-slate-400">
-                  No numbers matched &ldquo;{smsSearchQuery || searchQuery}&rdquo;. Try
-                  searching another country or platform like WhatsApp, Telegram,
-                  OpenAI, or 30-Day Rental.
-                </div>
-              ) : (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {filteredNumbers.map((num) => (
-                    <div
-                      key={num.code}
-                      className="flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-white">
-                            {num.country} ({num.dialCode})
-                          </span>
-                          <span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                            {num.tag}
-                          </span>
-                        </div>
-                        <p className="mt-2 font-mono text-xs text-[#00F59B]">
-                          {num.sampleNumber}
-                        </p>
-                        <p className="mt-2 text-xs font-semibold text-slate-200">
-                          {num.service}
-                        </p>
-                        <p className="mt-1 text-[11px] text-slate-400">
-                          {num.type} · {num.delivery}
-                        </p>
-                      </div>
-
-                      <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-3.5">
-                        <span className="text-base font-extrabold text-white">
-                          ₦{num.price.toLocaleString()}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={payingCode === "standard_monthly"}
-                          onClick={() =>
-                            void handleCheckout(
-                              "standard_monthly",
-                              `${num.country} SMS (${num.service})`,
-                              num.price
-                            )
-                          }
-                          className="rounded-xl bg-[#00F59B] px-3.5 py-2 text-xs font-bold text-[#040812] transition hover:opacity-95 disabled:opacity-50"
-                        >
-                          {payingCode === "standard_monthly"
-                            ? "Opening..."
-                            : "Get Number"}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <VirtualSmsHub
+              globalSearchQuery={searchQuery}
+              payingCode={payingCode}
+              onOrderNumber={(item) =>
+                void handleCheckout(
+                  "standard_monthly",
+                  `${item.country} SMS (${item.service})`,
+                  item.price
+                )
+              }
+            />
           </ScrollFloat>
         )}
 
@@ -1702,8 +1335,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setBillingCycle("monthly")}
                     className={`rounded-lg px-3 py-1.5 transition ${billingCycle === "monthly"
-                      ? "bg-[#00F59B] text-[#040812]"
-                      : "text-slate-300 hover:text-white"
+                        ? "bg-[#00F59B] text-[#040812]"
+                        : "text-slate-300 hover:text-white"
                       }`}
                   >
                     Monthly
@@ -1712,8 +1345,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setBillingCycle("yearly")}
                     className={`rounded-lg px-3 py-1.5 transition ${billingCycle === "yearly"
-                      ? "bg-[#00F59B] text-[#040812]"
-                      : "text-slate-300 hover:text-white"
+                        ? "bg-[#00F59B] text-[#040812]"
+                        : "text-slate-300 hover:text-white"
                       }`}
                   >
                     Yearly
@@ -1731,8 +1364,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setSelectedCountry(country)}
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${selectedCountry === country
-                      ? "bg-[#00F59B] text-[#040812]"
-                      : "border border-white/[0.08] bg-[#081020] text-slate-300 hover:text-white"
+                        ? "bg-[#00F59B] text-[#040812]"
+                        : "border border-white/[0.08] bg-[#081020] text-slate-300 hover:text-white"
                       }`}
                   >
                     {country}
@@ -1754,8 +1387,8 @@ function DashboardPage() {
                       <div
                         key={plan.planType}
                         className={`flex flex-col justify-between rounded-3xl border p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)] ${isHighlighted
-                          ? "border-[#00F59B]/45 bg-gradient-to-b from-[#0D1D34] to-[#060B16]"
-                          : "border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95"
+                            ? "border-[#00F59B]/45 bg-gradient-to-b from-[#0D1D34] to-[#060B16]"
+                            : "border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95"
                           }`}
                       >
                         <div>
@@ -1822,96 +1455,7 @@ function DashboardPage() {
 
         {activeTab === "products" && (
           <ScrollFloat>
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-extrabold text-white">
-                    Public Domain Books &amp; Classics
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    100% copyright-free public domain editions across finance,
-                    health, growth, gospel, and classics.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {BOOK_NICHES.map((niche) => (
-                    <button
-                      key={niche}
-                      type="button"
-                      onClick={() => setSelectedNiche(niche)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${selectedNiche === niche
-                        ? "bg-[#00F59B] text-[#040812]"
-                        : "border border-white/[0.08] bg-[#081020] text-slate-300 hover:text-white"
-                        }`}
-                    >
-                      {niche}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredBooks.map((book) => (
-                  <div
-                    key={book.code}
-                    className={`flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-gradient-to-b ${book.gradient} p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)]`}
-                  >
-                    <div className="flex gap-3.5">
-                      <img
-                        src={book.cover}
-                        alt={book.title}
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                        className="h-20 w-14 shrink-0 rounded-lg border border-white/10 object-cover"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                            {book.niche}
-                          </span>
-                          <span className="rounded-full border border-[#00F59B]/25 bg-[#00F59B]/10 px-2 py-0.5 text-[10px] font-semibold text-[#00F59B]">
-                            {book.license}
-                          </span>
-                        </div>
-                        <h3 className="mt-1.5 line-clamp-2 text-sm font-bold text-white">
-                          {book.title}
-                        </h3>
-                        <p className="mt-0.5 text-xs text-slate-400">
-                          {book.author}
-                        </p>
-                        <p className="mt-1 text-[11px] text-slate-400">
-                          {book.format} · ★ {book.rating}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between border-t border-white/[0.08] pt-3">
-                      <span className="text-base font-extrabold text-white">
-                        ₦{book.price.toLocaleString()}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={payingCode === "standard_monthly"}
-                        onClick={() =>
-                          void handleCheckout(
-                            "standard_monthly",
-                            book.title,
-                            book.price
-                          )
-                        }
-                        className="rounded-xl bg-[#00F59B] px-3.5 py-2 text-xs font-bold text-[#040812] transition hover:opacity-95 disabled:opacity-50"
-                      >
-                        {payingCode === "standard_monthly"
-                          ? "Opening..."
-                          : "Get Edition"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <PublicDomainBooks globalSearchQuery={searchQuery} />
           </ScrollFloat>
         )}
 
@@ -1972,11 +1516,15 @@ function DashboardPage() {
                   </li>
                   <li className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-[#050A15] p-3">
                     <Shield className="h-4 w-4 shrink-0 text-amber-400" />
-                    <span>Enable two-factor authentication on critical logins.</span>
+                    <span>
+                      Enable two-factor authentication on critical logins.
+                    </span>
                   </li>
                   <li className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-[#050A15] p-3">
                     <Lock className="h-4 w-4 shrink-0 text-emerald-300" />
-                    <span>Keep your VPN client updated to the latest release.</span>
+                    <span>
+                      Keep your VPN client updated to the latest release.
+                    </span>
                   </li>
                 </ul>
               </div>
@@ -2111,8 +1659,8 @@ function DashboardPage() {
                   WhatsApp Support
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  Reach out directly for quick assistance with bundles, VPN setup,
-                  or virtual numbers.
+                  Reach out directly for quick assistance with bundles, VPN
+                  setup, or virtual numbers.
                 </p>
                 <a
                   href="https://wa.me/2348051309239?text=Hello%20EspritAccess%2C%20I%20need%20help%20with%20my%20account."
@@ -2130,7 +1678,8 @@ function DashboardPage() {
                   Email Support
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  Send detailed questions or order inquiries to our support inbox.
+                  Send detailed questions or order inquiries to our support
+                  inbox.
                 </p>
                 <a
                   href={`mailto:${SUPPORT_EMAIL}`}
