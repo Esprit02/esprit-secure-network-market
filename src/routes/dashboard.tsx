@@ -295,8 +295,8 @@ function ScrollFloat({
       ref={ref}
       style={{ transitionDelay: `${delay}ms` }}
       className={`transform transition-all duration-700 ease-out ${visible
-          ? "translate-y-0 scale-100 opacity-100"
-          : "translate-y-6 scale-[0.99] opacity-0"
+        ? "translate-y-0 scale-100 opacity-100"
+        : "translate-y-6 scale-[0.99] opacity-0"
         } ${className}`}
     >
       {children}
@@ -1026,8 +1026,8 @@ function DashboardPage() {
                       type="button"
                       onClick={() => selectTab(item.id)}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition ${isActive
-                          ? "bg-[#00F59B] text-[#040812] shadow-[0_0_16px_rgba(0,245,155,0.25)]"
-                          : "border border-transparent text-slate-200 hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
+                        ? "bg-[#00F59B] text-[#040812] shadow-[0_0_16px_rgba(0,245,155,0.25)]"
+                        : "border border-transparent text-slate-200 hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
                         }`}
                     >
                       <span className="flex items-center gap-2.5">
@@ -1040,8 +1040,8 @@ function DashboardPage() {
                       {item.badge && (
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive
-                              ? "bg-[#040812] text-[#00F59B]"
-                              : "bg-orange-500 text-white"
+                            ? "bg-[#040812] text-[#00F59B]"
+                            : "bg-orange-500 text-white"
                             }`}
                         >
                           {item.badge}
@@ -1501,8 +1501,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setBillingCycle("monthly")}
                     className={`rounded-lg px-3 py-1.5 transition ${billingCycle === "monthly"
-                        ? "bg-[#00F59B] text-[#040812]"
-                        : "text-slate-300 hover:text-white"
+                      ? "bg-[#00F59B] text-[#040812]"
+                      : "text-slate-300 hover:text-white"
                       }`}
                   >
                     Monthly
@@ -1511,8 +1511,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setBillingCycle("yearly")}
                     className={`rounded-lg px-3 py-1.5 transition ${billingCycle === "yearly"
-                        ? "bg-[#00F59B] text-[#040812]"
-                        : "text-slate-300 hover:text-white"
+                      ? "bg-[#00F59B] text-[#040812]"
+                      : "text-slate-300 hover:text-white"
                       }`}
                   >
                     Yearly
@@ -1530,8 +1530,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setSelectedCountry(country)}
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${selectedCountry === country
-                        ? "bg-[#00F59B] text-[#040812]"
-                        : "border border-white/[0.08] bg-[#081020] text-slate-300 hover:text-white"
+                      ? "bg-[#00F59B] text-[#040812]"
+                      : "border border-white/[0.08] bg-[#081020] text-slate-300 hover:text-white"
                       }`}
                   >
                     {country}
@@ -1553,8 +1553,8 @@ function DashboardPage() {
                       <div
                         key={plan.planType}
                         className={`flex flex-col justify-between rounded-3xl border p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)] ${isHighlighted
-                            ? "border-[#00F59B]/45 bg-gradient-to-b from-[#0D1D34] to-[#060B16]"
-                            : "border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95"
+                          ? "border-[#00F59B]/45 bg-gradient-to-b from-[#0D1D34] to-[#060B16]"
+                          : "border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95"
                           }`}
                       >
                         <div>
