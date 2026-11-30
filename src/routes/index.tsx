@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
 import {
     ShieldCheck,
     Globe,
@@ -8,14 +9,6 @@ import {
     ArrowRight,
     CheckCircle2,
     Mail,
-    MoreHorizontal,
-    X,
-    Sparkles,
-    BookOpen,
-    HelpCircle,
-    LayoutDashboard,
-    MessageCircle,
-    Layers,
 } from "lucide-react";
 import { PRICING_PLANS, SUPPORT_EMAIL } from "../espritTrust";
 
@@ -68,24 +61,32 @@ function ScrollFloat({
 }
 
 function IndexRoute() {
-    const [menuOpen, setMenuOpen] = useState(false);
+    const navigate = useNavigate();
+
+    // Prevent logged-in users from landing back here via phone Back button
+    useEffect(() => {
+        let active = true;
+        supabase.auth.getSession().then(({ data }) => {
+            if (active && data.session?.user) {
+                navigate({ to: "/dashboard", replace: true });
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [navigate]);
 
     return (
         <div className="relative min-h-screen w-full overflow-x-hidden bg-[#040812] text-slate-100 antialiased selection:bg-[#00F59B]/25 selection:text-[#00F59B]">
             {/* Deep Navy Ambient Emerald & Warm Amber Glow */}
             <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_10%,rgba(0,245,155,0.10),transparent_40%),radial-gradient(circle_at_88%_22%,rgba(245,158,11,0.07),transparent_38%),radial-gradient(circle_at_50%_90%,rgba(16,185,129,0.08),transparent_45%)]" />
 
-            {/* Clean Non-Sticky Top Brand Bar (Won't crowd the screen when scrolling) */}
+            {/* Clean Top Brand Bar */}
             <header className="relative z-30 mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-5 pb-2 sm:px-6">
-                <Link to="/" className="group flex items-center gap-3">
-                    <img
-                        src="/logo-mark.png"
-                        alt="EspritAccess"
-                        onError={(e) => {
-                            e.currentTarget.style.display = "none";
-                        }}
-                        className="h-9 w-9 rounded-xl border border-white/10 shadow-[0_0_20px_rgba(0,245,155,0.22)] transition-transform group-hover:scale-105"
-                    />
+                <Link to="/" className="group flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00F59B] text-xs font-black text-[#040812] shadow-[0_0_20px_rgba(0,245,155,0.22)] transition-transform group-hover:scale-105">
+                        EA
+                    </span>
                     <span className="text-lg font-extrabold tracking-tight text-white">
                         Esprit<span className="text-[#00F59B]">Access</span>
                     </span>
@@ -96,104 +97,16 @@ function IndexRoute() {
                         to="/auth"
                         className="rounded-full border border-white/[0.08] bg-[#081020]/90 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#00F59B]/40 hover:text-white"
                     >
-                        Sign In
+                        Login
                     </Link>
                     <Link
-                        to="/dashboard"
+                        to="/auth"
                         className="rounded-full bg-[#00F59B] px-4 py-2 text-xs font-bold text-[#040812] shadow-[0_0_20px_rgba(0,245,155,0.28)] transition hover:bg-emerald-300"
                     >
-                        Dashboard
+                        Get Started
                     </Link>
                 </div>
             </header>
-
-            {/* Floating Three Horizontal Dots Menu on the Side */}
-            <div className="fixed right-3.5 top-1/2 z-50 flex -translate-y-1/2 flex-col items-end">
-                <button
-                    type="button"
-                    aria-label="Open EspritAccess Menu"
-                    onClick={() => setMenuOpen((prev) => !prev)}
-                    className="flex h-11 w-11 items-center justify-center rounded-full border border-[#00F59B]/35 bg-[#070E1C]/90 text-[#00F59B] shadow-[0_0_26px_rgba(0,245,155,0.28)] backdrop-blur-xl transition-all hover:scale-105 hover:border-[#00F59B]"
-                >
-                    {menuOpen ? (
-                        <X className="h-5 w-5 text-amber-400" />
-                    ) : (
-                        <MoreHorizontal className="h-5 w-5" />
-                    )}
-                </button>
-
-                {menuOpen && (
-                    <nav className="mt-3 w-60 space-y-1 rounded-2xl border border-white/[0.08] bg-[#070E1C]/95 p-2.5 shadow-[0_24px_64px_rgba(0,0,0,0.88),0_0_32px_rgba(0,245,155,0.14)] backdrop-blur-2xl">
-                        <div className="mb-1 flex items-center justify-between border-b border-white/[0.07] px-3 py-2">
-                            <span className="flex items-center gap-1.5 text-xs font-bold text-white">
-                                <Sparkles className="h-3.5 w-3.5 text-[#00F59B]" />
-                                EspritAccess
-                            </span>
-                            <span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                                Quick Menu
-                            </span>
-                        </div>
-
-                        <a
-                            href="#services"
-                            onClick={() => setMenuOpen(false)}
-                            className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
-                        >
-                            <Layers className="h-4 w-4 text-[#00F59B]" />
-                            <span>Services</span>
-                        </a>
-
-                        <a
-                            href="#pricing"
-                            onClick={() => setMenuOpen(false)}
-                            className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
-                        >
-                            <CreditCard className="h-4 w-4 text-amber-400" />
-                            <span>Pricing Plans</span>
-                        </a>
-
-                        <Link
-                            to="/setup-guide"
-                            onClick={() => setMenuOpen(false)}
-                            className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
-                        >
-                            <BookOpen className="h-4 w-4 text-orange-400" />
-                            <span>Setup Guide</span>
-                        </Link>
-
-                        <Link
-                            to="/faq"
-                            onClick={() => setMenuOpen(false)}
-                            className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
-                        >
-                            <HelpCircle className="h-4 w-4 text-emerald-300" />
-                            <span>FAQ</span>
-                        </Link>
-
-                        <Link
-                            to="/dashboard"
-                            onClick={() => setMenuOpen(false)}
-                            className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
-                        >
-                            <LayoutDashboard className="h-4 w-4 text-amber-300" />
-                            <span>Dashboard</span>
-                        </Link>
-
-                        <div className="mt-1.5 border-t border-white/[0.07] pt-1.5">
-                            <a
-                                href="https://wa.me/2348051309239?text=Hello%20EspritAccess%2C%20I%20need%20help%20getting%20started."
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={() => setMenuOpen(false)}
-                                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#00F59B] to-emerald-400 px-3 py-2.5 text-xs font-bold text-[#040812] shadow-[0_0_20px_rgba(0,245,155,0.25)] transition hover:opacity-95"
-                            >
-                                <MessageCircle className="h-4 w-4" />
-                                WhatsApp Support
-                            </a>
-                        </div>
-                    </nav>
-                )}
-            </div>
 
             {/* Main Floating Content Stack */}
             <main className="relative z-10 mx-auto w-full max-w-6xl space-y-10 px-4 pb-20 pt-5 sm:px-6 sm:pt-8">
@@ -210,7 +123,7 @@ function IndexRoute() {
                             </span>
 
                             <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
-                                Reliable Connectivity &amp;{" "}
+                                animate-spin Connectivity &amp;{" "}
                                 <span className="bg-gradient-to-r from-[#00F59B] via-emerald-300 to-amber-300 bg-clip-text text-transparent">
                                     Digital Tools
                                 </span>{" "}
@@ -218,9 +131,9 @@ function IndexRoute() {
                             </h1>
 
                             <p className="mt-5 text-base leading-relaxed text-slate-300 sm:text-lg">
-                                Manage VPN configurations, virtual numbers, and digital
-                                resources from one clear dashboard with transparent monthly and
-                                annual billing.
+                                Get instant virtual SMS numbers, 30-day monthly VPN plans, and
+                                Ebooks &amp; study tools from one clear dashboard — with
+                                flexible pay-as-you-go or monthly options.
                             </p>
 
                             <div className="mt-8 flex flex-wrap items-center gap-3.5">
@@ -228,14 +141,14 @@ function IndexRoute() {
                                     to="/auth"
                                     className="inline-flex items-center gap-2 rounded-full bg-[#00F59B] px-6 py-3.5 text-sm font-bold text-[#040812] shadow-[0_0_26px_rgba(0,245,155,0.3)] transition hover:-translate-y-0.5 hover:bg-emerald-300"
                                 >
-                                    Create Account
+                                    Get Started
                                     <ArrowRight className="h-4 w-4" />
                                 </Link>
                                 <Link
-                                    to="/setup-guide"
+                                    to="/auth"
                                     className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#060C18]/90 px-6 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:border-amber-400/40"
                                 >
-                                    View Setup Guide
+                                    Login
                                 </Link>
                             </div>
                         </div>
@@ -254,8 +167,8 @@ function IndexRoute() {
                                     Everything Managed From One Dashboard
                                 </h2>
                                 <p className="mt-2 text-sm text-slate-400">
-                                    Clear separation between your active VPN setup and your
-                                    subscription billing records.
+                                    Order virtual numbers, activate your 30-day VPN, or download
+                                    Ebooks &amp; templates in seconds.
                                 </p>
                             </div>
                             <span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
@@ -269,12 +182,11 @@ function IndexRoute() {
                                     <Globe className="h-5 w-5 text-[#00F59B]" />
                                 </div>
                                 <h3 className="mt-4 text-lg font-bold text-white">
-                                    VPN Access &amp; Setup
+                                    Monthly ISP VPN Access
                                 </h3>
                                 <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                                    Dedicated My VPN workspace with live connection status,
-                                    configuration details, and step-by-step guides for Android,
-                                    iOS, and Windows.
+                                    Dedicated 30-day VPN plans across major countries with
+                                    step-by-step setup guides for Android, iOS, and Windows.
                                 </p>
                             </div>
 
@@ -283,11 +195,12 @@ function IndexRoute() {
                                     <Smartphone className="h-5 w-5 text-amber-400" />
                                 </div>
                                 <h3 className="mt-4 text-lg font-bold text-white">
-                                    Virtual SMS &amp; Digital Tools
+                                    Virtual SMS &amp; Ebooks
                                 </h3>
                                 <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                                    Access virtual numbers, privacy utilities, and curated
-                                    digital e-books directly inside your authenticated account.
+                                    Get instant virtual numbers for verifications plus curated
+                                    Ebooks, project templates, and study guides inside your
+                                    account.
                                 </p>
                             </div>
 
@@ -296,11 +209,11 @@ function IndexRoute() {
                                     <CreditCard className="h-5 w-5 text-orange-400" />
                                 </div>
                                 <h3 className="mt-4 text-lg font-bold text-white">
-                                    Transparent Billing
+                                    Transparent Pricing
                                 </h3>
                                 <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                                    Review exact billing cycles before checkout and track every
-                                    Paystack transaction reference in your Subscriptions tab.
+                                    Pay per virtual number, download Ebooks once, or subscribe to
+                                    a 30-day VPN plan — all tracked cleanly via Paystack.
                                 </p>
                             </div>
                         </div>
@@ -315,11 +228,11 @@ function IndexRoute() {
                     >
                         <div className="max-w-2xl">
                             <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                                Clear Plans &amp; Billing Cycles
+                                Clear Plans &amp; Instant Access
                             </h2>
                             <p className="mt-2 text-sm text-slate-400">
-                                Every plan clearly displays whether it is billed monthly or
-                                annually before checkout.
+                                Create an account to order virtual numbers, Ebooks, or activate
+                                your 30-day VPN plan.
                             </p>
                         </div>
 
@@ -383,7 +296,7 @@ function IndexRoute() {
                                                         : "border border-[#00F59B]/35 bg-[#00F59B]/15 text-[#00F59B] hover:bg-[#00F59B] hover:text-[#040812]"
                                                     }`}
                                             >
-                                                Select {plan.name}
+                                                Get Started
                                             </Link>
                                         </div>
                                     </div>
@@ -419,22 +332,13 @@ function IndexRoute() {
                                 >
                                     VPN Setup Guide
                                 </Link>
-                                <Link
-                                    to="/faq"
-                                    className="transition hover:text-[#00F59B]"
-                                >
+                                <Link to="/faq" className="transition hover:text-[#00F59B]">
                                     FAQ
                                 </Link>
-                                <Link
-                                    to="/privacy"
-                                    className="transition hover:text-[#00F59B]"
-                                >
+                                <Link to="/privacy" className="transition hover:text-[#00F59B]">
                                     Privacy Policy
                                 </Link>
-                                <Link
-                                    to="/terms"
-                                    className="transition hover:text-[#00F59B]"
-                                >
+                                <Link to="/terms" className="transition hover:text-[#00F59B]">
                                     Terms of Service
                                 </Link>
                                 <Link

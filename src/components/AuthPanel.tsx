@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,19 @@ export function AuthPanel() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+
+  // Prevent logged-in users from returning to Auth via phone Back button
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active && data.session?.user?.email_confirmed_at) {
+        navigate({ to: "/dashboard", replace: true });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
 
   async function handleGoogleSignIn() {
     setBusy(true);
@@ -54,14 +67,14 @@ export function AuthPanel() {
         });
         if (error) throw error;
         toast.success("Account created — check your Gmail to verify your account.");
-        navigate({ to: "/verify-email", search: { email } });
+        navigate({ to: "/verify-email", search: { email }, replace: true });
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         if (data.user?.email_confirmed_at) {
-          navigate({ to: "/dashboard" });
+          navigate({ to: "/dashboard", replace: true });
         } else {
-          navigate({ to: "/verify-email", search: { email } });
+          navigate({ to: "/verify-email", search: { email }, replace: true });
         }
       }
     } catch (err) {
@@ -83,18 +96,12 @@ export function AuthPanel() {
       </header>
       <div className="mx-auto flex max-w-6xl flex-col items-stretch gap-10 px-4 py-12 md:flex-row md:py-20">
         <div className="flex-1 space-y-6 md:pt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/60 hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" /> Back to home
-          </Link>
           <h1 className="text-4xl font-extrabold leading-tight md:text-5xl">
             Your Gateway to <span className="text-primary">Digital Access</span>
           </h1>
           <p className="max-w-lg leading-relaxed text-foreground/70">
             One account for VPN services, virtual numbers, digital subscriptions,
-            AI tools, privacy products and e-books.
+            AI tools, privacy products, and Ebooks.
           </p>
           <ul className="grid gap-3 text-sm text-foreground/80">
             {[
@@ -158,25 +165,25 @@ export function AuthPanel() {
           <form onSubmit={submit} className="space-y-4">
             {mode === "signup" && (
               <div className="space-y-2">
-                <Label htmlFor="name">Full name</Label>
+                <Label htmlFor="name">Full Name</Label>
                 <Input
                   id="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ada Miller"
+                  placeholder="Enter your full name"
                   required
                 />
               </div>
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Email (Gmail)</Label>
               <Input
                 id="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder="you@gmail.com"
                 required
                 autoComplete="email"
               />

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   useEffect,
   useRef,
@@ -25,7 +25,6 @@ import {
   type VpnPlanType,
 } from "@/lib/paystack.functions";
 import {
-  PRICING_PLANS,
   SUPPORT_EMAIL,
   type ConnectionStatus,
   generateClientPassword,
@@ -41,7 +40,6 @@ import {
   HelpCircle,
   Settings,
   Receipt,
-  Users,
   Bell,
   Search,
   LogOut,
@@ -58,12 +56,13 @@ import {
   Menu,
   X,
   MessageCircle,
-  Activity,
   CheckCircle2,
   RefreshCw,
-  Gauge,
   Sun,
   Moon,
+  Eye,
+  EyeOff,
+  Calendar,
 } from "lucide-react";
 
 export const Route = createFileRoute("/dashboard")({
@@ -80,16 +79,15 @@ type TabKey =
   | "support"
   | "settings"
   | "billing"
-  | "referrals"
   | "notifications";
-
-type BillingCycle = "monthly" | "yearly";
 
 type VpnCountryFilter =
   | "All"
   | "United States (US)"
   | "United Kingdom (UK)"
-  | "Multi-Region";
+  | "Canada (CA)"
+  | "Germany (DE)"
+  | "Netherlands (NL)";
 
 interface OrderRecord {
   id: string;
@@ -103,8 +101,6 @@ interface OrderRecord {
   reference_id?: string;
   vpn_key?: string;
   created_at?: string;
-  bandwidth_limit_bytes?: number | null;
-  bandwidth_used_bytes?: number | null;
 }
 
 interface AssignedKeyRecord {
@@ -114,8 +110,6 @@ interface AssignedKeyRecord {
   created_at: string;
   api_key_or_config: string | null;
   expires_at: string | null;
-  bandwidth_limit_bytes?: number | null;
-  bandwidth_used_bytes?: number | null;
 }
 
 interface PaystackInlineClient {
@@ -135,42 +129,6 @@ function getPaystackInline(): PaystackInlineClient | undefined {
     .PaystackPop;
 }
 
-function parsePriceNgn(priceDisplay: string): number {
-  const digits = priceDisplay.replace(/[^\d]/g, "");
-  return Number(digits) || 0;
-}
-
-const BYTES_PER_GB = 1024 * 1024 * 1024;
-
-function getPlanAllowanceGb(
-  planKey: string,
-  hasActiveKey: boolean,
-  limitBytes?: number | null
-): number {
-  if (typeof limitBytes === "number" && limitBytes > 0) {
-    return Number((limitBytes / BYTES_PER_GB).toFixed(2));
-  }
-  const normalized = planKey.toLowerCase();
-  if (normalized.includes("pro") && normalized.includes("yearly")) return 360;
-  if (normalized.includes("plus") && normalized.includes("yearly")) return 240;
-  if (normalized.includes("standard") && normalized.includes("yearly")) return 180;
-  if (normalized.includes("pro")) return 30;
-  if (normalized.includes("plus")) return 20;
-  if (normalized.includes("standard")) return 15;
-  return hasActiveKey ? 15 : 0;
-}
-
-function getUsedGb(
-  hasActiveKey: boolean,
-  usedBytes?: number | null,
-  allowanceGb = 0
-): number {
-  if (typeof usedBytes === "number" && usedBytes >= 0) {
-    return Math.min(allowanceGb, Number((usedBytes / BYTES_PER_GB).toFixed(2)));
-  }
-  return hasActiveKey ? Math.min(allowanceGb, 0.42) : 0;
-}
-
 function getDaysRemaining(
   expiresAt: string | null,
   hasActiveKey: boolean
@@ -182,81 +140,113 @@ function getDaysRemaining(
 }
 
 const PLAN_LABELS: Record<string, string> = {
-  standard_monthly: "Standard · US (15 GB · 30 Days)",
-  plus_monthly: "Plus · US Static ISP (20 GB · 30 Days)",
-  pro_monthly: "Pro · UK & Multi-Region (30 GB · 30 Days)",
-  standard_yearly: "Standard · US (180 GB · 365 Days)",
-  plus_yearly: "Plus · US Static ISP (240 GB · 365 Days)",
-  pro_yearly: "Pro · Multi-Region (360 GB · 365 Days)",
+  standard_monthly: "Monthly Static ISP VPN (30 Days)",
+  plus_monthly: "Monthly Static ISP VPN (30 Days)",
+  pro_monthly: "Monthly Static ISP VPN (30 Days)",
+  standard_yearly: "Annual Static ISP VPN (365 Days)",
+  plus_yearly: "Annual Static ISP VPN (365 Days)",
+  pro_yearly: "Annual Static ISP VPN (365 Days)",
 };
 
 const VPN_COUNTRIES: VpnCountryFilter[] = [
   "All",
   "United States (US)",
   "United Kingdom (UK)",
-  "Multi-Region",
+  "Canada (CA)",
+  "Germany (DE)",
+  "Netherlands (NL)",
 ];
 
-const YEARLY_PRICING_PLANS = [
+const ISP_MONTHLY_PLANS = [
   {
-    id: "standard",
-    planType: "standard_yearly" as VpnPlanType,
-    name: "Standard",
+    id: "us-isp",
+    planType: "standard_monthly" as VpnPlanType,
+    name: "United States ISP",
     country: "United States (US)" as const,
-    routeBadge: "US WireGuard Route",
-    priceNgn: 39990,
-    priceDisplay: "₦39,990",
-    billingPeriod: "Yearly (180 GB Pool)",
-    billingLabel: "Billed once per year · Save 2 months",
+    routeBadge: "US Static ISP",
+    priceNgn: 4000,
+    priceDisplay: "₦4,000",
+    billingPeriod: "30 Days",
     summary:
-      "Full-year US WireGuard access with 180 GB annual data pool for everyday browsing and steady sessions.",
+      "Clean US residential/ISP routing built for steady remote work, browsing, and everyday sessions.",
     features: [
       "Exit Country: United States (US)",
-      "180 GB annual data pool (365 days)",
-      "Android, iOS & Windows setup support",
-      "Priority email & WhatsApp assistance",
+      "Valid for 30 days (Monthly ISP)",
+      "Android, iOS & Windows WireGuard support",
+      "Fast WhatsApp & email setup help",
     ],
-    preCheckoutNote: "Instant US WireGuard config & data pool upon payment.",
   },
   {
-    id: "plus",
-    planType: "plus_yearly" as VpnPlanType,
-    name: "Plus",
-    country: "United States (US)" as const,
-    routeBadge: "US Static ISP Route",
-    priceNgn: 69990,
-    priceDisplay: "₦69,990",
-    billingPeriod: "Yearly (240 GB Pool)",
-    billingLabel: "Billed once per year · Most Popular",
+    id: "uk-isp",
+    planType: "standard_monthly" as VpnPlanType,
+    name: "United Kingdom ISP",
+    country: "United Kingdom (UK)" as const,
+    routeBadge: "UK Static ISP",
+    priceNgn: 4000,
+    priceDisplay: "₦4,000",
+    billingPeriod: "30 Days",
     summary:
-      "High-allocation US static/residential routing built for consistent remote sessions and survey/annotation work.",
+      "Reliable UK ISP access for UK platforms, banking portals, and smooth daily browsing.",
     features: [
-      "Exit Country: United States (US)",
-      "240 GB annual data pool (365 days)",
-      "Consistent US session stability",
-      "Fast key replacement & priority support",
+      "Exit Country: United Kingdom (UK)",
+      "Valid for 30 days (Monthly ISP)",
+      "Android, iOS & Windows WireGuard support",
+      "Fast WhatsApp & email setup help",
     ],
-    preCheckoutNote: "Instant US WireGuard config & data pool upon payment.",
   },
   {
-    id: "pro",
-    planType: "pro_yearly" as VpnPlanType,
-    name: "Pro",
-    country: "Multi-Region" as const,
-    routeBadge: "Multi-Region Pool",
-    priceNgn: 99990,
-    priceDisplay: "₦99,990",
-    billingPeriod: "Yearly (360 GB Pool)",
-    billingLabel: "Billed once per year · Maximum Tier",
+    id: "ca-isp",
+    planType: "standard_monthly" as VpnPlanType,
+    name: "Canada ISP",
+    country: "Canada (CA)" as const,
+    routeBadge: "Canada Static ISP",
+    priceNgn: 4000,
+    priceDisplay: "₦4,000",
+    billingPeriod: "30 Days",
     summary:
-      "Maximum annual data pool across stocked regions on a single server setup for power users and daily workflows.",
+      "Stable Canadian ISP route with low latency and consistent session uptime for 30 days.",
     features: [
-      "Exit Country: Multi-Region (Stocked)",
-      "360 GB annual data pool (365 days)",
-      "All platforms supported (Android, iOS, Windows)",
-      "Direct 1-on-1 WhatsApp onboarding support",
+      "Exit Country: Canada (CA)",
+      "Valid for 30 days (Monthly ISP)",
+      "Android, iOS & Windows WireGuard support",
+      "Fast WhatsApp & email setup help",
     ],
-    preCheckoutNote: "Instant WireGuard config & data pool upon payment.",
+  },
+  {
+    id: "de-isp",
+    planType: "standard_monthly" as VpnPlanType,
+    name: "Germany ISP",
+    country: "Germany (DE)" as const,
+    routeBadge: "Germany Static ISP",
+    priceNgn: 4000,
+    priceDisplay: "₦4,000",
+    billingPeriod: "30 Days",
+    summary:
+      "Fast European ISP connection routed through Germany for privacy and EU platforms.",
+    features: [
+      "Exit Country: Germany (DE)",
+      "Valid for 30 days (Monthly ISP)",
+      "Android, iOS & Windows WireGuard support",
+      "Fast WhatsApp & email setup help",
+    ],
+  },
+  {
+    id: "nl-isp",
+    planType: "standard_monthly" as VpnPlanType,
+    name: "Netherlands ISP",
+    country: "Netherlands (NL)" as const,
+    routeBadge: "Netherlands Static ISP",
+    priceNgn: 4000,
+    priceDisplay: "₦4,000",
+    billingPeriod: "30 Days",
+    summary:
+      "High-speed Netherlands ISP route ideal for privacy-first browsing and European services.",
+    features: [
+      "Exit Country: Netherlands (NL)",
+      "Valid for 30 days (Monthly ISP)",
+      "Android, iOS & Windows WireGuard support",
+      "Fast WhatsApp & email setup help",
+    ],
   },
 ];
 
@@ -295,8 +285,8 @@ function ScrollFloat({
       ref={ref}
       style={{ transitionDelay: `${delay}ms` }}
       className={`transform transition-all duration-700 ease-out ${visible
-        ? "translate-y-0 scale-100 opacity-100"
-        : "translate-y-6 scale-[0.99] opacity-0"
+          ? "translate-y-0 scale-100 opacity-100"
+          : "translate-y-6 scale-[0.99] opacity-0"
         } ${className}`}
     >
       {children}
@@ -321,7 +311,7 @@ const NAV_ITEMS: {
     },
     {
       id: "subscriptions",
-      label: "Data & Plans",
+      label: "VPN Plans",
       icon: CreditCard,
       accent: "text-orange-400",
     },
@@ -342,12 +332,6 @@ const NAV_ITEMS: {
       label: "Orders & Receipts",
       icon: Receipt,
       accent: "text-slate-300",
-    },
-    {
-      id: "referrals",
-      label: "Referral Rewards",
-      icon: Users,
-      accent: "text-[#00F59B]",
     },
     {
       id: "support",
@@ -397,10 +381,10 @@ function ensurePaystackScript(): Promise<void> {
 
 function DashboardPage() {
   const navigate = useNavigate();
+  const setupGuideRef = useRef<HTMLDivElement | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [selectedCountry, setSelectedCountry] =
     useState<VpnCountryFilter>("All");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -425,8 +409,8 @@ function DashboardPage() {
   );
   const [fullNameInput, setFullNameInput] = useState("");
   const [newPasswordInput, setNewPasswordInput] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
-  const [copiedRef, setCopiedRef] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -434,10 +418,15 @@ function DashboardPage() {
       const { data } = await supabase.auth.getUser();
       if (!mounted) return;
       if (!data.user) {
-        await navigate({ to: "/auth" });
+        await navigate({ to: "/auth", replace: true });
         return;
       }
       setUser(data.user);
+      setFullNameInput(
+        (data.user.user_metadata?.full_name as string | undefined) ||
+        (data.user.user_metadata?.name as string | undefined) ||
+        ""
+      );
       await fetchOrders(data.user.id);
       if (mounted) setLoading(false);
     }
@@ -446,7 +435,7 @@ function DashboardPage() {
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (_e, session) => {
         if (!session?.user) {
-          void navigate({ to: "/auth" });
+          void navigate({ to: "/auth", replace: true });
         } else {
           setUser(session.user);
         }
@@ -495,8 +484,17 @@ function DashboardPage() {
     } else if (activeTab !== "dashboard") {
       setActiveTab("dashboard");
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function handleOpenSetupGuide() {
+    if (activeTab !== "vpn") {
+      selectTab("vpn");
+      setTimeout(() => {
+        setupGuideRef.current?.scrollIntoView({ behavior: "smooth" });
+      }, 150);
     } else {
-      void navigate({ to: "/" });
+      setupGuideRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }
 
@@ -509,11 +507,11 @@ function DashboardPage() {
     if (!fullNameInput.trim()) return;
     setSavingSettings(true);
     const { error } = await supabase.auth.updateUser({
-      data: { full_name: fullNameInput.trim() },
+      data: { full_name: fullNameInput.trim(), name: fullNameInput.trim() },
     });
     setSavingSettings(false);
     setStatusMessage(
-      error ? error.message : "Profile name updated successfully."
+      error ? error.message : "Account name updated successfully."
     );
   }
 
@@ -535,10 +533,11 @@ function DashboardPage() {
   async function handleCheckout(
     planType: VpnPlanType,
     name: string,
-    price: number
+    price: number,
+    codeKey: string
   ) {
     if (!user?.email) return;
-    setPayingCode(planType);
+    setPayingCode(codeKey);
     setStatusMessage(null);
 
     const publicKey =
@@ -587,7 +586,7 @@ function DashboardPage() {
                 },
               });
               setStatusMessage(
-                `Payment confirmed for ${name}. Your WireGuard configuration and data bundle are ready.`
+                `Payment confirmed for ${name}. Your 30-day VPN access is ready.`
               );
               await fetchOrders(user.id);
               setActiveTab("vpn");
@@ -771,7 +770,7 @@ function DashboardPage() {
 
   async function handleSignOut() {
     await supabase.auth.signOut();
-    await navigate({ to: "/auth" });
+    await navigate({ to: "/auth", replace: true });
   }
 
   function handleCopyKey(val: string) {
@@ -791,6 +790,7 @@ function DashboardPage() {
 
   const displayName =
     (user?.user_metadata?.full_name as string | undefined) ||
+    (user?.user_metadata?.name as string | undefined) ||
     user?.email?.split("@")[0] ||
     "Member";
 
@@ -812,65 +812,11 @@ function DashboardPage() {
   const currentPlanName =
     PLAN_LABELS[rawPlanKey] ||
     rawPlanKey ||
-    (activeKey ? "Active Data Plan" : "No Active Data Plan");
+    (activeKey ? "Monthly Static ISP VPN" : "No Active VPN Plan");
 
-  const limitBytes =
-    latestAssignedKey?.bandwidth_limit_bytes ??
-    latestKeyOrder?.bandwidth_limit_bytes ??
-    null;
-  const usedBytes =
-    latestAssignedKey?.bandwidth_used_bytes ??
-    latestKeyOrder?.bandwidth_used_bytes ??
-    null;
-
-  const dataAllowanceGb = getPlanAllowanceGb(
-    rawPlanKey,
-    Boolean(activeKey),
-    limitBytes
-  );
-  const dataUsedGb = getUsedGb(Boolean(activeKey), usedBytes, dataAllowanceGb);
-  const dataRemainingGb = Math.max(
-    0,
-    Number((dataAllowanceGb - dataUsedGb).toFixed(2))
-  );
-  const usagePercent =
-    dataAllowanceGb > 0
-      ? Math.min(100, Math.round((dataUsedGb / dataAllowanceGb) * 100))
-      : 0;
   const daysRemaining = getDaysRemaining(activeExpiresAt, Boolean(activeKey));
 
-  const referralCode = `EA-${(user?.id || "MEMBER").slice(0, 6).toUpperCase()}`;
-
-  const monthlyPlans = PRICING_PLANS.map((plan) => {
-    const tier = plan.id as "standard" | "plus" | "pro";
-    const defaultGb = tier === "pro" ? 30 : tier === "plus" ? 20 : 15;
-    const country: VpnCountryFilter =
-      tier === "pro" ? "United Kingdom (UK)" : "United States (US)";
-    const routeBadge =
-      tier === "pro"
-        ? "UK WireGuard Route"
-        : tier === "plus"
-          ? "US Static ISP Route"
-          : "US WireGuard Route";
-    return {
-      id: plan.id,
-      planType: `${tier}_monthly` as VpnPlanType,
-      name: plan.name,
-      country,
-      routeBadge,
-      priceNgn: parsePriceNgn(plan.priceDisplay),
-      priceDisplay: plan.priceDisplay,
-      billingPeriod: `Monthly (${defaultGb} GB)`,
-      billingLabel: plan.billingLabel,
-      summary: plan.summary,
-      features: [`Exit Country: ${country}`, ...plan.features],
-      preCheckoutNote: plan.preCheckoutNote,
-    };
-  });
-
-  const displayedPlans = (
-    billingCycle === "monthly" ? monthlyPlans : YEARLY_PRICING_PLANS
-  ).filter((p) => {
+  const displayedPlans = ISP_MONTHLY_PLANS.filter((p) => {
     const matchesCountry =
       selectedCountry === "All" || p.country === selectedCountry;
     const q = searchQuery.trim().toLowerCase();
@@ -887,20 +833,9 @@ function DashboardPage() {
       <div className="flex min-h-screen items-center justify-center bg-[#040812]">
         <div className="relative flex h-24 w-24 items-center justify-center">
           <div className="absolute inset-0 animate-spin rounded-full border-2 border-[#00F59B]/20 border-t-[#00F59B]" />
-          <svg
-            viewBox="0 0 64 64"
-            className="h-12 w-12 animate-pulse"
-            aria-label="EspritAccess loading"
-          >
-            <path
-              d="M12 16H30V22H18V29H28V35H18V42H30V48H12V16Z"
-              fill="#FFFFFF"
-            />
-            <path
-              d="M42 16L54 48H47L44.6 41H35.4L33 48H27L39 16H42ZM37.4 35.5H42.6L40 27.5L37.4 35.5Z"
-              fill="#00F59B"
-            />
-          </svg>
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00F59B] text-base font-black text-[#040812]">
+            EA
+          </span>
         </div>
       </div>
     );
@@ -913,9 +848,10 @@ function DashboardPage() {
     >
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_12%_10%,rgba(0,245,155,0.09),transparent_40%),radial-gradient(circle_at_88%_25%,rgba(245,158,11,0.06),transparent_38%),radial-gradient(circle_at_50%_92%,rgba(16,185,129,0.07),transparent_44%)]" />
 
+      {/* Top Navbar (No Back button here) */}
       <header className="relative z-40 mx-auto w-full max-w-6xl px-4 pt-4 pb-2 sm:px-6">
         <div className="relative flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#081020]/90 px-3 py-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:gap-3 sm:px-4">
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               aria-label="Toggle Navigation Menu"
@@ -932,27 +868,16 @@ function DashboardPage() {
 
             <button
               type="button"
-              aria-label="Go Back"
-              onClick={handleGoBack}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#050A15] px-2.5 text-xs font-semibold text-slate-200 transition hover:border-[#00F59B]/45 hover:text-[#00F59B] sm:h-10 sm:px-3"
+              onClick={() => selectTab("dashboard")}
+              className="flex items-center gap-2 pl-0.5"
             >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">Back</span>
-            </button>
-
-            <Link to="/" className="group flex items-center gap-2 pl-0.5">
-              <img
-                src="/favicon.png"
-                alt="EspritAccess"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
-                className="h-8 w-8 rounded-lg border border-white/10 object-cover"
-              />
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#00F59B] text-xs font-black text-[#040812]">
+                EA
+              </span>
               <span className="hidden text-base font-extrabold tracking-tight text-white md:inline">
                 Esprit<span className="text-[#00F59B]">Access</span>
               </span>
-            </Link>
+            </button>
           </div>
 
           <div className="relative min-w-0 flex-1 sm:max-w-md">
@@ -961,7 +886,7 @@ function DashboardPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search VPN, SMS, guides..."
+              placeholder="Search VPN, SMS, ebooks..."
               className="w-full rounded-full border border-white/[0.08] bg-[#050A15] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 transition focus:border-[#00F59B]/50 focus:outline-none"
             />
           </div>
@@ -1012,7 +937,7 @@ function DashboardPage() {
                   {displayName}
                 </span>
                 <span className="rounded-full border border-[#00F59B]/25 bg-[#00F59B]/10 px-2 py-0.5 text-[10px] font-semibold text-[#00F59B]">
-                  Products &amp; Tools
+                  Menu
                 </span>
               </div>
 
@@ -1026,8 +951,8 @@ function DashboardPage() {
                       type="button"
                       onClick={() => selectTab(item.id)}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition ${isActive
-                        ? "bg-[#00F59B] text-[#040812] shadow-[0_0_16px_rgba(0,245,155,0.25)]"
-                        : "border border-transparent text-slate-200 hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
+                          ? "bg-[#00F59B] text-[#040812] shadow-[0_0_16px_rgba(0,245,155,0.25)]"
+                          : "border border-transparent text-slate-200 hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
                         }`}
                     >
                       <span className="flex items-center gap-2.5">
@@ -1040,8 +965,8 @@ function DashboardPage() {
                       {item.badge && (
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive
-                            ? "bg-[#040812] text-[#00F59B]"
-                            : "bg-orange-500 text-white"
+                              ? "bg-[#040812] text-[#00F59B]"
+                              : "bg-orange-500 text-white"
                             }`}
                         >
                           {item.badge}
@@ -1053,15 +978,6 @@ function DashboardPage() {
               </div>
 
               <div className="mt-2.5 space-y-1.5 border-t border-white/[0.07] pt-2.5">
-                <Link
-                  to="/"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex w-full items-center justify-between rounded-xl border border-white/[0.07] bg-[#050A15] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-[#00F59B]/35 hover:text-white"
-                >
-                  <span>Main Website</span>
-                  <ExternalLink className="h-3.5 w-3.5 text-[#00F59B]" />
-                </Link>
-
                 <a
                   href="https://wa.me/2348051309239?text=Hello%20EspritAccess%2C%20I%20need%20help%20with%20my%20dashboard."
                   target="_blank"
@@ -1090,7 +1006,21 @@ function DashboardPage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto w-full max-w-6xl space-y-6 px-4 pb-20 pt-4 sm:px-6">
+      <main className="relative z-10 mx-auto w-full max-w-6xl space-y-5 px-4 pb-20 pt-2 sm:px-6">
+        {/* Back Button placed below header, right above Welcome Back / page content */}
+        {activeTab !== "dashboard" && (
+          <div>
+            <button
+              type="button"
+              onClick={handleGoBack}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#081020] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-[#00F59B]/45 hover:text-[#00F59B]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </button>
+          </div>
+        )}
+
         {statusMessage && (
           <div className="rounded-2xl border border-[#00F59B]/30 bg-emerald-950/40 px-4 py-3 text-xs font-medium text-emerald-200 backdrop-blur-md">
             {statusMessage}
@@ -1099,55 +1029,99 @@ function DashboardPage() {
 
         {activeTab === "dashboard" && (
           <div className="space-y-6">
+            {/* Welcome Card */}
             <ScrollFloat>
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/[0.07] bg-gradient-to-br from-[#0B1528]/90 to-[#060B16]/95 p-5 shadow-[0_20px_60px_rgba(0,0,0,0.8),0_0_28px_rgba(0,245,155,0.08)] backdrop-blur-xl sm:p-6">
-                <div className="min-w-0">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                    <Activity className="h-3 w-3" />
-                    Bandwidth &amp; Tunnel Control
-                  </div>
-                  <h1 className="mt-2.5 break-words text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-                    Welcome back,{" "}
-                    <span className="text-[#00F59B]">{displayName}</span>
-                  </h1>
-                  <p className="mt-1 text-xs text-slate-400 sm:text-sm">
-                    Track remaining data, active WireGuard access, and stocked
-                    country bundles in one view.
-                  </p>
-                </div>
+              <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-br from-[#0B1528]/90 to-[#060B16]/95 p-5 shadow-[0_20px_60px_rgba(0,0,0,0.8),0_0_28px_rgba(0,245,155,0.08)] backdrop-blur-xl sm:p-6">
+                <h1 className="break-words text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                  Welcome back,{" "}
+                  <span className="text-[#00F59B]">{displayName}</span>
+                </h1>
+                <p className="mt-1 text-xs text-slate-400 sm:text-sm">
+                  Choose what you need below — virtual SMS numbers, monthly VPN
+                  access, or Ebooks &amp; Guides.
+                </p>
+              </div>
+            </ScrollFloat>
 
-                <div className="flex flex-wrap items-center gap-3">
+            {/* Quick Access at the VERY TOP */}
+            <ScrollFloat delay={60}>
+              <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md sm:p-6">
+                <h2 className="text-base font-bold text-white">Quick Access</h2>
+                <p className="text-xs text-slate-400">
+                  Jump directly to a service
+                </p>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
                   <button
                     type="button"
-                    onClick={() => user && void fetchOrders(user.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#050A15] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#00F59B]/40"
+                    onClick={() => selectTab("sms")}
+                    className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#050A15] px-4 py-4 text-left transition hover:border-amber-400/45"
                   >
-                    <RefreshCw className="h-3.5 w-3.5 text-[#00F59B]" />
-                    Sync Usage
+                    <span className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400">
+                        <Smartphone className="h-4 w-4" />
+                      </span>
+                      <span>
+                        <span className="block text-xs font-bold text-white">
+                          Virtual SMS Numbers
+                        </span>
+                        <span className="block text-[11px] text-slate-400">
+                          Order OTP numbers
+                        </span>
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-slate-400" />
                   </button>
 
-                  <div
-                    className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${statusIndicator.pillClass}`}
+                  <button
+                    type="button"
+                    onClick={() => selectTab("vpn")}
+                    className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#050A15] px-4 py-4 text-left transition hover:border-[#00F59B]/45"
                   >
-                    <span
-                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${statusIndicator.dotClass}`}
-                    />
-                    <div>
-                      <p className="text-xs font-bold">{statusIndicator.label}</p>
-                      <p className="text-[11px] text-slate-300">
-                        {activeKey
-                          ? `${dataRemainingGb} GB remaining`
-                          : "No active data bundle yet"}
-                      </p>
-                    </div>
-                  </div>
+                    <span className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00F59B]/10 text-[#00F59B]">
+                        <Shield className="h-4 w-4" />
+                      </span>
+                      <span>
+                        <span className="block text-xs font-bold text-white">
+                          My VPN Access
+                        </span>
+                        <span className="block text-[11px] text-slate-400">
+                          ₦4,000 / 30 days
+                        </span>
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-slate-400" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => selectTab("products")}
+                    className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#050A15] px-4 py-4 text-left transition hover:border-emerald-400/45"
+                  >
+                    <span className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
+                        <BookOpen className="h-4 w-4" />
+                      </span>
+                      <span>
+                        <span className="block text-xs font-bold text-white">
+                          Ebooks &amp; Guides
+                        </span>
+                        <span className="block text-[11px] text-slate-400">
+                          Templates &amp; study packs
+                        </span>
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-slate-400" />
+                  </button>
                 </div>
               </div>
             </ScrollFloat>
 
-            <ScrollFloat delay={60}>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md transition duration-300 hover:-translate-y-1 hover:border-[#00F59B]/35 hover:shadow-[0_18px_45px_rgba(0,245,155,0.14)]">
+            {/* Simple 30-Day Monthly VPN Status (No GB/Bandwidth metrics) */}
+            <ScrollFloat delay={120}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
                   <div className="flex items-center justify-between">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#00F59B]/25 bg-[#00F59B]/10">
                       <Shield className="h-4 w-4 text-[#00F59B]" />
@@ -1160,184 +1134,31 @@ function DashboardPage() {
                     My VPN Status
                   </p>
                   <p className="mt-0.5 text-xs text-slate-400">
-                    {statusIndicator.label}
+                    {activeKey ? "Active" : "Inactive"}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md transition duration-300 hover:-translate-y-1 hover:border-amber-400/35 hover:shadow-[0_18px_45px_rgba(245,158,11,0.12)]">
+                <div className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-slate-400">
-                      Active Bundle
+                      Monthly Plan (30 Days)
                     </span>
-                    <CreditCard className="h-4 w-4 text-amber-400" />
+                    <Calendar className="h-4 w-4 text-amber-400" />
                   </div>
                   <p className="mt-3 text-base font-extrabold text-white">
-                    {currentPlanName}
+                    {activeKey ? `${daysRemaining} days left` : currentPlanName}
                   </p>
                   <button
                     type="button"
                     onClick={() => selectTab("subscriptions")}
                     className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#00F59B] hover:underline"
                   >
-                    Choose Country / Bundle <ArrowRight className="h-3 w-3" />
-                  </button>
-                </div>
-
-                <div className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md transition duration-300 hover:-translate-y-1 hover:border-emerald-400/35">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-slate-400">
-                      Data Remaining
-                    </span>
-                    <Gauge className="h-4 w-4 text-[#00F59B]" />
-                  </div>
-                  <p className="mt-3 text-xl font-extrabold text-white">
-                    {dataRemainingGb} GB
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    {dataUsedGb} GB used of {dataAllowanceGb} GB
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md transition duration-300 hover:-translate-y-1 hover:border-amber-400/35">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-slate-400">
-                      Bonus Data Rewards
-                    </span>
-                    <Users className="h-4 w-4 text-amber-400" />
-                  </div>
-                  <p className="mt-3 text-xl font-extrabold text-white">
-                    +0 GB
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => selectTab("referrals")}
-                    className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:underline"
-                  >
-                    Earn Bonus Data <ArrowRight className="h-3 w-3" />
+                    Choose Country (₦4,000/mo){" "}
+                    <ArrowRight className="h-3 w-3" />
                   </button>
                 </div>
               </div>
             </ScrollFloat>
-
-            <div className="grid gap-6 lg:grid-cols-3">
-              <ScrollFloat delay={120} className="lg:col-span-2">
-                <div className="flex h-full flex-col justify-between rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-bold text-white">
-                        Bandwidth Usage Meter
-                      </h2>
-                      <p className="text-xs text-slate-400">
-                        Live data pool allocation &amp; cycle status
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => selectTab("vpn")}
-                      className="text-xs font-semibold text-[#00F59B] hover:underline"
-                    >
-                      VPN Setup Guide →
-                    </button>
-                  </div>
-
-                  <div className="my-5 space-y-3 rounded-2xl border border-white/[0.06] bg-[#050A15] p-4">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-200">
-                        {dataUsedGb} GB Used
-                      </span>
-                      <span className="font-bold text-[#00F59B]">
-                        {dataRemainingGb} GB Left ({100 - usagePercent}%)
-                      </span>
-                    </div>
-                    <div className="h-3 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                      <div
-                        style={{ width: `${usagePercent}%` }}
-                        className="h-full rounded-full bg-gradient-to-r from-[#00F59B] to-emerald-400 transition-all duration-500"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-400">
-                      <span>Total Pool: {dataAllowanceGb} GB</span>
-                      <span>
-                        {activeKey
-                          ? `${daysRemaining} days left in cycle`
-                          : "Awaiting activation"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4 border-t border-white/[0.07] pt-4 text-xs">
-                    <div>
-                      <p className="text-slate-400">Supported Platforms</p>
-                      <p className="mt-1 font-semibold text-white">
-                        Android, iOS, Windows
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-400">Configuration State</p>
-                      <p className="mt-1 font-semibold text-amber-300">
-                        {activeKey ? "Key Assigned" : "Not Activated"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </ScrollFloat>
-
-              <ScrollFloat delay={180}>
-                <div className="flex h-full flex-col justify-between rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md">
-                  <div>
-                    <h2 className="text-base font-bold text-white">
-                      Quick Access
-                    </h2>
-                    <p className="text-xs text-slate-400">
-                      Jump directly to a tool
-                    </p>
-
-                    <div className="mt-4 space-y-2.5">
-                      <button
-                        type="button"
-                        onClick={() => selectTab("vpn")}
-                        className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#050A15] px-4 py-3 text-left text-xs font-semibold text-white transition hover:border-[#00F59B]/40"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <Shield className="h-4 w-4 text-[#00F59B]" />
-                          My VPN Access
-                        </span>
-                        <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => selectTab("sms")}
-                        className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#050A15] px-4 py-3 text-left text-xs font-semibold text-white transition hover:border-amber-400/40"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <Smartphone className="h-4 w-4 text-amber-400" />
-                          Virtual SMS Numbers
-                        </span>
-                        <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => selectTab("products")}
-                        className="flex w-full items-center justify-between rounded-2xl border border-white/[0.07] bg-[#050A15] px-4 py-3 text-left text-xs font-semibold text-white transition hover:border-emerald-400/40"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <BookOpen className="h-4 w-4 text-emerald-300" />
-                          Ebooks &amp; Guides
-                        </span>
-                        <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] p-3.5 text-xs text-amber-200">
-                    Need help setting up? Chat with support on WhatsApp or email{" "}
-                    <span className="font-semibold">{SUPPORT_EMAIL}</span>.
-                  </div>
-                </div>
-              </ScrollFloat>
-            </div>
           </div>
         )}
 
@@ -1348,35 +1169,25 @@ function DashboardPage() {
                 <div>
                   <h2 className="text-xl font-extrabold text-white">My VPN</h2>
                   <p className="text-xs text-slate-400">
-                    Your active WireGuard credentials, data balance, and setup
-                    steps.
+                    Your 30-day monthly ISP credentials and setup steps.
                   </p>
                 </div>
-                <span
-                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${statusIndicator.pillClass}`}
-                >
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenSetupGuide}
+                    className="rounded-full border border-[#00F59B]/35 bg-[#00F59B]/10 px-3 py-1 text-xs font-semibold text-[#00F59B] transition hover:bg-[#00F59B]/20"
+                  >
+                    Setup Guide ↓
+                  </button>
                   <span
-                    className={`h-2 w-2 rounded-full ${statusIndicator.dotClass}`}
-                  />
-                  {statusIndicator.label}
-                </span>
-              </div>
-
-              <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-white">
-                    Data Balance: {dataRemainingGb} GB remaining of{" "}
-                    {dataAllowanceGb} GB
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${statusIndicator.pillClass}`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${statusIndicator.dotClass}`}
+                    />
+                    {activeKey ? `${daysRemaining}d Left` : "Inactive"}
                   </span>
-                  <span className="text-slate-400">
-                    {activeKey ? `${daysRemaining} days left` : "Inactive"}
-                  </span>
-                </div>
-                <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
-                  <div
-                    style={{ width: `${usagePercent}%` }}
-                    className="h-full rounded-full bg-[#00F59B] transition-all duration-500"
-                  />
                 </div>
               </div>
 
@@ -1385,7 +1196,7 @@ function DashboardPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="text-xs font-semibold text-[#00F59B]">
-                        Assigned WireGuard Configuration ({currentPlanName})
+                        Assigned VPN Configuration ({currentPlanName})
                       </span>
                       {activeExpiresAt && (
                         <p className="mt-0.5 text-[11px] text-slate-400">
@@ -1418,51 +1229,56 @@ function DashboardPage() {
                 </div>
               ) : (
                 <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-5 text-sm text-slate-300">
-                  No active VPN key assigned yet. Select your preferred exit
-                  country and data bundle to activate access.
+                  No active VPN plan yet. Pick your preferred country (US, UK,
+                  Canada, Germany, or Netherlands) for ₦4,000 / 30 days.
                   <div className="mt-3">
                     <button
                       type="button"
                       onClick={() => selectTab("subscriptions")}
                       className="inline-flex items-center gap-2 rounded-xl bg-[#00F59B] px-4 py-2 text-xs font-bold text-[#040812]"
                     >
-                      Select Country &amp; Bundle{" "}
+                      Choose Country (₦4,000/mo){" "}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
               )}
 
-              <div className="grid gap-4 md:grid-cols-3">
-                <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-4">
-                  <p className="text-xs font-bold text-[#00F59B]">Step 1</p>
-                  <p className="mt-1 text-sm font-bold text-white">
-                    Install WireGuard App
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Download the official WireGuard app on Android, iOS, or
-                    Windows.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-4">
-                  <p className="text-xs font-bold text-amber-400">Step 2</p>
-                  <p className="mt-1 text-sm font-bold text-white">
-                    Import Configuration
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Paste your assigned WireGuard configuration into a new tunnel
-                    in the app.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-4">
-                  <p className="text-xs font-bold text-emerald-300">Step 3</p>
-                  <p className="mt-1 text-sm font-bold text-white">
-                    Connect &amp; Browse
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Toggle the tunnel switch on and verify your protected
-                    connection.
-                  </p>
+              <div ref={setupGuideRef} id="vpn-setup-guide" className="pt-2">
+                <h3 className="mb-3 text-sm font-bold text-white">
+                  VPN Setup Guide
+                </h3>
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-4">
+                    <p className="text-xs font-bold text-[#00F59B]">Step 1</p>
+                    <p className="mt-1 text-sm font-bold text-white">
+                      Install WireGuard App
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Download the official WireGuard app on Android, iOS, or
+                      Windows.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-4">
+                    <p className="text-xs font-bold text-amber-400">Step 2</p>
+                    <p className="mt-1 text-sm font-bold text-white">
+                      Import Configuration
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Paste your assigned WireGuard configuration into a new
+                      tunnel in the app.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-4">
+                    <p className="text-xs font-bold text-emerald-300">Step 3</p>
+                    <p className="mt-1 text-sm font-bold text-white">
+                      Connect &amp; Browse
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Toggle the tunnel switch on and enjoy 30 days of steady
+                      access.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1484,45 +1300,19 @@ function DashboardPage() {
         {activeTab === "subscriptions" && (
           <ScrollFloat>
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-extrabold text-white">
-                    Country &amp; Data Bundles
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Pick your target exit country and data bundle—all routed
-                    cleanly through your server setup without buying separate
-                    servers per country.
-                  </p>
-                </div>
-
-                <div className="inline-flex rounded-xl border border-white/10 bg-[#050A15] p-1 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycle("monthly")}
-                    className={`rounded-lg px-3 py-1.5 transition ${billingCycle === "monthly"
-                      ? "bg-[#00F59B] text-[#040812]"
-                      : "text-slate-300 hover:text-white"
-                      }`}
-                  >
-                    Monthly
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycle("yearly")}
-                    className={`rounded-lg px-3 py-1.5 transition ${billingCycle === "yearly"
-                      ? "bg-[#00F59B] text-[#040812]"
-                      : "text-slate-300 hover:text-white"
-                      }`}
-                  >
-                    Yearly
-                  </button>
-                </div>
+              <div>
+                <h2 className="text-xl font-extrabold text-white">
+                  Monthly ISP VPN Plans (₦4,000 / 30 Days)
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Pick your preferred country. Every plan lasts 30 days with no
+                  bandwidth cap.
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-slate-400">
-                  Exit Country:
+                  Country:
                 </span>
                 {VPN_COUNTRIES.map((country) => (
                   <button
@@ -1530,8 +1320,8 @@ function DashboardPage() {
                     type="button"
                     onClick={() => setSelectedCountry(country)}
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${selectedCountry === country
-                      ? "bg-[#00F59B] text-[#040812]"
-                      : "border border-white/[0.08] bg-[#081020] text-slate-300 hover:text-white"
+                        ? "bg-[#00F59B] text-[#040812]"
+                        : "border border-white/[0.08] bg-[#081020] text-slate-300 hover:text-white"
                       }`}
                   >
                     {country}
@@ -1539,82 +1329,64 @@ function DashboardPage() {
                 ))}
               </div>
 
-              {displayedPlans.length === 0 ? (
-                <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-6 text-center text-xs text-slate-400">
-                  No bundles matched the selected country filter in{" "}
-                  {billingCycle} billing. Switch to &ldquo;All&rdquo; or another
-                  country above.
-                </div>
-              ) : (
-                <div className="grid gap-5 md:grid-cols-3">
-                  {displayedPlans.map((plan) => {
-                    const isHighlighted = plan.id === "plus";
-                    return (
-                      <div
-                        key={plan.planType}
-                        className={`flex flex-col justify-between rounded-3xl border p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)] ${isHighlighted
-                          ? "border-[#00F59B]/45 bg-gradient-to-b from-[#0D1D34] to-[#060B16]"
-                          : "border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95"
-                          }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-lg font-extrabold text-white">
-                              {plan.name}
-                            </h3>
-                            <span className="rounded-full bg-[#00F59B]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#00F59B]">
-                              {plan.routeBadge}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-[11px] font-semibold text-amber-300">
-                            Country: {plan.country}
-                          </p>
-                          <p className="mt-2 text-2xl font-extrabold text-white">
-                            {plan.priceDisplay}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-400">
-                            {plan.billingPeriod} · {plan.billingLabel}
-                          </p>
-                          <p className="mt-3 text-xs text-slate-300">
-                            {plan.summary}
-                          </p>
-
-                          <ul className="mt-4 space-y-2 text-xs text-slate-300">
-                            {plan.features.map((feat) => (
-                              <li key={feat} className="flex items-start gap-2">
-                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#00F59B]" />
-                                <span>{feat}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        <div className="mt-6">
-                          <p className="mb-2 text-[11px] text-slate-400">
-                            {plan.preCheckoutNote}
-                          </p>
-                          <button
-                            type="button"
-                            disabled={payingCode === plan.planType}
-                            onClick={() =>
-                              void handleCheckout(
-                                plan.planType,
-                                `${plan.name} · ${plan.country} (${plan.billingPeriod})`,
-                                plan.priceNgn
-                              )
-                            }
-                            className="w-full rounded-xl bg-[#00F59B] py-2.5 text-xs font-bold text-[#040812] transition hover:opacity-95 disabled:opacity-50"
-                          >
-                            {payingCode === plan.planType
-                              ? "Launching Paystack..."
-                              : `Get ${plan.name} (${plan.country.split(" ")[0]})`}
-                          </button>
-                        </div>
+              <div className="grid gap-5 md:grid-cols-3">
+                {displayedPlans.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className="flex flex-col justify-between rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-lg font-extrabold text-white">
+                          {plan.name}
+                        </h3>
+                        <span className="rounded-full bg-[#00F59B]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#00F59B]">
+                          {plan.routeBadge}
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                      <p className="mt-2 text-2xl font-extrabold text-white">
+                        {plan.priceDisplay}
+                        <span className="text-xs font-normal text-slate-400">
+                          {" "}
+                          / 30 days
+                        </span>
+                      </p>
+                      <p className="mt-3 text-xs text-slate-300">
+                        {plan.summary}
+                      </p>
+
+                      <ul className="mt-4 space-y-2 text-xs text-slate-300">
+                        {plan.features.map((feat) => (
+                          <li key={feat} className="flex items-start gap-2">
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#00F59B]" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="mt-6">
+                      <button
+                        type="button"
+                        disabled={payingCode === plan.id}
+                        onClick={() =>
+                          void handleCheckout(
+                            plan.planType,
+                            `${plan.name} (30 Days)`,
+                            plan.priceNgn,
+                            plan.id
+                          )
+                        }
+                        className="w-full rounded-xl bg-[#00F59B] py-2.5 text-xs font-bold text-[#040812] transition hover:opacity-95 disabled:opacity-50"
+                      >
+                        {payingCode === plan.id
+                          ? "Launching Paystack..."
+                          : `Get ${plan.name} — ₦4,000`}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </ScrollFloat>
         )}
@@ -1714,7 +1486,7 @@ function DashboardPage() {
                     Orders &amp; Receipts
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Confirmed bundle activations on EspritAccess.
+                    Confirmed orders on EspritAccess.
                   </p>
                 </div>
                 <button
@@ -1737,7 +1509,7 @@ function DashboardPage() {
                     <thead>
                       <tr className="border-b border-white/[0.08] text-slate-400">
                         <th className="py-2.5 pr-4">Reference</th>
-                        <th className="py-2.5 pr-4">Bundle / Item</th>
+                        <th className="py-2.5 pr-4">Plan / Item</th>
                         <th className="py-2.5 pr-4">Date</th>
                         <th className="py-2.5">Status</th>
                       </tr>
@@ -1777,89 +1549,51 @@ function DashboardPage() {
           </ScrollFloat>
         )}
 
-        {activeTab === "referrals" && (
-          <ScrollFloat>
-            <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
-              <h2 className="text-xl font-extrabold text-white">
-                Referral Bonus Data
-              </h2>
-              <p className="mt-1 text-xs text-slate-400">
-                Share your code with friends—earn bonus data &amp; days when
-                they activate a bundle. No cash wallet or withdrawals.
-              </p>
-
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#050A15] p-4">
-                <div>
-                  <p className="text-[11px] text-slate-400">
-                    Your Referral Code (+1 GB Bonus per Referral)
-                  </p>
-                  <p className="mt-0.5 font-mono text-base font-extrabold text-[#00F59B]">
-                    {referralCode}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(referralCode);
-                    setCopiedRef(true);
-                    setTimeout(() => setCopiedRef(false), 2000);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#00F59B] px-4 py-2 text-xs font-bold text-[#040812]"
-                >
-                  {copiedRef ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Code
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </ScrollFloat>
-        )}
-
         {activeTab === "support" && (
           <ScrollFloat>
-            <div className="grid gap-5 md:grid-cols-2">
-              <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
-                <MessageCircle className="h-6 w-6 text-[#00F59B]" />
-                <h2 className="mt-3 text-lg font-extrabold text-white">
-                  WhatsApp Support
-                </h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Reach out directly for quick assistance with bundles, VPN
-                  setup, or virtual numbers.
-                </p>
-                <a
-                  href="https://wa.me/2348051309239?text=Hello%20EspritAccess%2C%20I%20need%20help%20with%20my%20account."
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#00F59B] px-4 py-2.5 text-xs font-bold text-[#040812]"
-                >
-                  Open WhatsApp Chat <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] p-4 text-xs text-amber-200">
+                Need help setting up your VPN, ordering a virtual number, or
+                downloading an ebook? Chat with support on WhatsApp or email{" "}
+                <span className="font-semibold">{SUPPORT_EMAIL}</span>.
               </div>
 
-              <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
-                <Mail className="h-6 w-6 text-amber-400" />
-                <h2 className="mt-3 text-lg font-extrabold text-white">
-                  Email Support
-                </h2>
-                <p className="mt-1 text-xs text-slate-400">
-                  Send detailed questions or order inquiries to our support
-                  inbox.
-                </p>
-                <a
-                  href={`mailto:${SUPPORT_EMAIL}`}
-                  className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#050A15] px-4 py-2.5 text-xs font-bold text-white hover:border-[#00F59B]/40"
-                >
-                  {SUPPORT_EMAIL}
-                </a>
+              <div className="grid gap-5 md:grid-cols-2">
+                <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
+                  <MessageCircle className="h-6 w-6 text-[#00F59B]" />
+                  <h2 className="mt-3 text-lg font-extrabold text-white">
+                    WhatsApp Support
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Reach out directly for quick assistance with VPN setup,
+                    virtual numbers, or orders.
+                  </p>
+                  <a
+                    href="https://wa.me/2348051309239?text=Hello%20EspritAccess%2C%20I%20need%20help%20with%20my%20account."
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#00F59B] px-4 py-2.5 text-xs font-bold text-[#040812]"
+                  >
+                    Open WhatsApp Chat <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+
+                <div className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
+                  <Mail className="h-6 w-6 text-amber-400" />
+                  <h2 className="mt-3 text-lg font-extrabold text-white">
+                    Email Support
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Send detailed questions or order inquiries to our support
+                    inbox.
+                  </p>
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                    className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#050A15] px-4 py-2.5 text-xs font-bold text-white hover:border-[#00F59B]/40"
+                  >
+                    {SUPPORT_EMAIL}
+                  </a>
+                </div>
               </div>
             </div>
           </ScrollFloat>
@@ -1874,20 +1608,11 @@ function DashboardPage() {
                   className="space-y-4 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
                 >
                   <h2 className="text-lg font-extrabold text-white">
-                    Profile Details
+                    Account Details
                   </h2>
                   <div>
-                    <label className="block text-xs text-slate-400">Email</label>
-                    <input
-                      type="email"
-                      disabled
-                      value={user?.email || ""}
-                      className="mt-1 w-full rounded-xl border border-white/[0.07] bg-[#050A15] px-3.5 py-2 text-xs text-slate-400"
-                    />
-                  </div>
-                  <div>
                     <label className="block text-xs text-slate-400">
-                      Display Name
+                      Full Name
                     </label>
                     <input
                       type="text"
@@ -1897,12 +1622,23 @@ function DashboardPage() {
                       className="mt-1 w-full rounded-xl border border-white/[0.08] bg-[#050A15] px-3.5 py-2 text-xs text-white focus:border-[#00F59B]/50 focus:outline-none"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs text-slate-400">
+                      Gmail Address
+                    </label>
+                    <input
+                      type="email"
+                      disabled
+                      value={user?.email || ""}
+                      className="mt-1 w-full rounded-xl border border-white/[0.07] bg-[#050A15] px-3.5 py-2 text-xs text-slate-400"
+                    />
+                  </div>
                   <button
                     type="submit"
                     disabled={savingSettings}
                     className="rounded-xl bg-[#00F59B] px-4 py-2 text-xs font-bold text-[#040812] disabled:opacity-50"
                   >
-                    {savingSettings ? "Saving..." : "Save Profile"}
+                    {savingSettings ? "Saving..." : "Save Name"}
                   </button>
                 </form>
 
@@ -1911,19 +1647,35 @@ function DashboardPage() {
                   className="space-y-4 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
                 >
                   <h2 className="text-lg font-extrabold text-white">
-                    Change Password
+                    Update Password
                   </h2>
                   <div>
                     <label className="block text-xs text-slate-400">
                       New Password (min 8 chars)
                     </label>
-                    <input
-                      type="password"
-                      value={newPasswordInput}
-                      onChange={(e) => setNewPasswordInput(e.target.value)}
-                      placeholder="Enter new password"
-                      className="mt-1 w-full rounded-xl border border-white/[0.08] bg-[#050A15] px-3.5 py-2 text-xs text-white focus:border-[#00F59B]/50 focus:outline-none"
-                    />
+                    <div className="relative mt-1">
+                      <input
+                        type={showNewPassword ? "text" : "password"}
+                        value={newPasswordInput}
+                        onChange={(e) => setNewPasswordInput(e.target.value)}
+                        placeholder="Enter new password"
+                        className="w-full rounded-xl border border-white/[0.08] bg-[#050A15] px-3.5 py-2 pr-10 text-xs text-white focus:border-[#00F59B]/50 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword((p) => !p)}
+                        aria-label={
+                          showNewPassword ? "Hide password" : "Show password"
+                        }
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                      >
+                        {showNewPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
                   </div>
                   <button
                     type="submit"
@@ -1933,25 +1685,6 @@ function DashboardPage() {
                     {savingSettings ? "Updating..." : "Update Password"}
                   </button>
                 </form>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
-                <div>
-                  <h2 className="text-base font-extrabold text-white">
-                    Account Session
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Sign out of EspritAccess on this device.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleSignOut()}
-                  className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-400 transition hover:bg-rose-500/20"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Sign Out
-                </button>
               </div>
             </div>
           </ScrollFloat>
@@ -1965,19 +1698,17 @@ function DashboardPage() {
               </h2>
               <div className="space-y-3 text-xs">
                 <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-4">
-                  <p className="font-bold text-[#00F59B]">
-                    Bandwidth Dashboard Ready
-                  </p>
+                  <p className="font-bold text-[#00F59B]">Account Ready</p>
                   <p className="mt-1 text-slate-400">
-                    Your EspritAccess account is active. Track data remaining,
-                    WireGuard keys, and country bundles anytime.
+                    Your EspritAccess account is active. Access virtual numbers,
+                    monthly VPN plans, and Ebooks anytime.
                   </p>
                 </div>
                 <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] p-4">
                   <p className="font-bold text-amber-300">Support Available</p>
                   <p className="mt-1 text-slate-400">
-                    Need help with an order or configuration? Use WhatsApp
-                    Support or email {SUPPORT_EMAIL}.
+                    Need help with an order or setup? Use WhatsApp Support or
+                    email {SUPPORT_EMAIL}.
                   </p>
                 </div>
               </div>
