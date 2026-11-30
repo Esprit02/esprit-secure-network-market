@@ -37,8 +37,8 @@ export const DIGITAL_CATALOG: DigitalProductItem[] = [
         subtitle:
             "Practical student guide to country selection, stock checks, and clean verification habits.",
         category: "Playbooks",
-        formatLabel: "PDF Guide · 18 Pages",
-        priceNgn: 2000,
+        formatLabel: "PDF Guide",
+        priceNgn: 300,
         storagePath: "guides/non-voip-otp-playbook.pdf",
         highlights: [
             "Avoiding common verification mistakes",
@@ -52,8 +52,8 @@ export const DIGITAL_CATALOG: DigitalProductItem[] = [
         subtitle:
             "Step-by-step setup guide for keeping student devices, sessions, and accounts organized.",
         category: "Playbooks",
-        formatLabel: "PDF Guide · 22 Pages",
-        priceNgn: 2500,
+        formatLabel: "PDF Guide",
+        priceNgn: 300,
         storagePath: "guides/vpn-privacy-starter.pdf",
         highlights: [
             "Clean setup across Android, iOS & Windows",
@@ -68,7 +68,7 @@ export const DIGITAL_CATALOG: DigitalProductItem[] = [
             "Actionable milestones, structure checklist, and execution tracker for school & side projects.",
         category: "Project Guides",
         formatLabel: "PDF + Checklist Template",
-        priceNgn: 3000,
+        priceNgn: 300,
         storagePath: "templates/student-project-blueprint.pdf",
         highlights: [
             "Milestone breakdown from idea to defense/launch",
@@ -82,8 +82,8 @@ export const DIGITAL_CATALOG: DigitalProductItem[] = [
         subtitle:
             "Structured playbook on task organization, time blocks, and clean digital operations.",
         category: "Templates",
-        formatLabel: "PDF Playbook · 26 Pages",
-        priceNgn: 3500,
+        formatLabel: "PDF Playbook",
+        priceNgn: 300,
         storagePath: "guides/remote-workflow-guide.pdf",
         highlights: [
             "Daily workflow & productivity system",
@@ -98,10 +98,10 @@ export const DIGITAL_CATALOG: DigitalProductItem[] = [
             "Cleanly formatted public-domain classic with chapter takeaways for focused reading.",
         category: "Classics",
         formatLabel: "Public Domain PDF",
-        priceNgn: 2000,
+        priceNgn: 0,
         storagePath: "classics/science-of-getting-rich.pdf",
         highlights: [
-            "Zero copyright risk (public domain)",
+            "Free public-domain download",
             "Mobile-friendly typography & margins",
             "Quick chapter summary notes",
         ],
@@ -159,26 +159,28 @@ export const finalizeDigitalPurchase = createServerFn({ method: "POST" })
             return { purchase: existing as DigitalPurchaseRecord };
         }
 
-        const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
-        if (paystackSecret) {
-            const verifyRes = await fetch(
-                `https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`,
-                {
-                    headers: { Authorization: `Bearer ${paystackSecret}` },
+        if (product.priceNgn > 0) {
+            const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+            if (paystackSecret) {
+                const verifyRes = await fetch(
+                    `https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`,
+                    {
+                        headers: { Authorization: `Bearer ${paystackSecret}` },
+                    }
+                );
+                const verifyJson = (await verifyRes.json()) as {
+                    status?: boolean;
+                    data?: { status?: string; amount?: number };
+                };
+
+                if (!verifyJson.status || verifyJson.data?.status !== "success") {
+                    throw new Error("Paystack payment could not be verified.");
                 }
-            );
-            const verifyJson = (await verifyRes.json()) as {
-                status?: boolean;
-                data?: { status?: string; amount?: number };
-            };
 
-            if (!verifyJson.status || verifyJson.data?.status !== "success") {
-                throw new Error("Paystack payment could not be verified.");
-            }
-
-            const paidKobo = Number(verifyJson.data?.amount ?? 0);
-            if (paidKobo > 0 && paidKobo < product.priceNgn * 100) {
-                throw new Error("Paid amount is less than the item price.");
+                const paidKobo = Number(verifyJson.data?.amount ?? 0);
+                if (paidKobo > 0 && paidKobo < product.priceNgn * 100) {
+                    throw new Error("Paid amount is less than the item price.");
+                }
             }
         }
 
@@ -209,18 +211,25 @@ export const getDigitalDownloadUrl = createServerFn({ method: "POST" })
             throw new Error("Digital item not found.");
         }
 
+        if (!data.userId) {
+            throw new Error("Please sign in to download files.");
+        }
+
         const supabase = getSupabaseAdmin();
 
-        const { data: purchase } = await supabase
-            .from("digital_purchases")
-            .select("id")
-            .eq("user_id", data.userId)
-            .eq("item_id", product.id)
-            .limit(1)
-            .maybeSingle();
+        // Only require a purchase record for paid items; free (₦0) items unlock for all signed-in users
+        if (product.priceNgn > 0) {
+            const { data: purchase } = await supabase
+                .from("digital_purchases")
+                .select("id")
+                .eq("user_id", data.userId)
+                .eq("item_id", product.id)
+                .limit(1)
+                .maybeSingle();
 
-        if (!purchase) {
-            throw new Error("Purchase this item first to unlock the download link.");
+            if (!purchase) {
+                throw new Error("Purchase this item first to unlock the download link.");
+            }
         }
 
         const { data: signed, error } = await supabase.storage

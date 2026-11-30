@@ -79,6 +79,12 @@ export function DigitalStoreHub({
         [purchases]
     );
 
+    const unlockedCount = useMemo(() => {
+        return DIGITAL_CATALOG.filter(
+            (item) => item.priceNgn === 0 || ownedIds.has(item.id)
+        ).length;
+    }, [ownedIds]);
+
     const filteredItems = useMemo(() => {
         const q = globalSearchQuery.trim().toLowerCase();
         return DIGITAL_CATALOG.filter((item) => {
@@ -127,21 +133,20 @@ export function DigitalStoreHub({
                 <div>
                     <div className="inline-flex items-center gap-1.5 rounded-full border border-[#00F59B]/25 bg-[#00F59B]/10 px-3 py-0.5 text-[11px] font-bold text-[#00F59B]">
                         <Sparkles className="h-3 w-3" />
-                        Student Digital Shelf · ₦2,000 – ₦3,500
+                        Student Digital Shelf · Free &amp; ₦300 Guides
                     </div>
                     <h2 className="mt-2 text-xl font-extrabold text-white">
                         Ebooks, Templates &amp; Project Guides
                     </h2>
                     <p className="mt-1 text-xs text-slate-400">
-                        Affordable playbooks, project blueprints, templates, and classics
-                        with instant download after Paystack checkout.
+                        Free classics and ₦300 student playbooks with instant PDF download.
                     </p>
                 </div>
 
                 <div className="rounded-2xl border border-white/[0.07] bg-[#050A15] px-4 py-2.5 text-right text-xs">
-                    <p className="text-slate-400">Unlocked in Your Library</p>
+                    <p className="text-slate-400">Available in Your Library</p>
                     <p className="mt-0.5 text-base font-extrabold text-[#00F59B]">
-                        {loadingPurchases ? "..." : `${ownedIds.size} Owned`}
+                        {loadingPurchases ? "..." : `${unlockedCount} Ready`}
                     </p>
                 </div>
             </div>
@@ -169,7 +174,9 @@ export function DigitalStoreHub({
             ) : (
                 <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                     {filteredItems.map((item) => {
+                        const isFree = item.priceNgn === 0;
                         const isOwned = ownedIds.has(item.id);
+                        const canDownload = isFree || isOwned;
                         const codeKey = `ebook-${item.id}`;
                         const isPaying = payingCode === codeKey;
                         const isDownloading = downloadingId === item.id;
@@ -185,7 +192,12 @@ export function DigitalStoreHub({
                                             <BookOpen className="h-3 w-3" />
                                             {item.category}
                                         </span>
-                                        {isOwned ? (
+
+                                        {isFree ? (
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-[#00F59B]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#00F59B]">
+                                                <Sparkles className="h-3 w-3" /> Free
+                                            </span>
+                                        ) : isOwned ? (
                                             <span className="inline-flex items-center gap-1 rounded-full bg-[#00F59B]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#00F59B]">
                                                 <CheckCircle2 className="h-3 w-3" /> Unlocked
                                             </span>
@@ -218,12 +230,15 @@ export function DigitalStoreHub({
                                         <p className="text-[10px] uppercase tracking-wider text-slate-400">
                                             Price
                                         </p>
-                                        <p className="text-lg font-extrabold text-white">
-                                            ₦{item.priceNgn.toLocaleString()}
+                                        <p
+                                            className={`text-lg font-extrabold ${isFree ? "text-[#00F59B]" : "text-white"
+                                                }`}
+                                        >
+                                            {isFree ? "Free" : `₦${item.priceNgn.toLocaleString()}`}
                                         </p>
                                     </div>
 
-                                    {isOwned ? (
+                                    {canDownload ? (
                                         <button
                                             type="button"
                                             disabled={isDownloading}
@@ -235,7 +250,11 @@ export function DigitalStoreHub({
                                             ) : (
                                                 <Download className="h-3.5 w-3.5" />
                                             )}
-                                            {isDownloading ? "Preparing..." : "Download"}
+                                            {isDownloading
+                                                ? "Preparing..."
+                                                : isFree
+                                                    ? "Free Download"
+                                                    : "Download"}
                                         </button>
                                     ) : (
                                         <button
