@@ -13,7 +13,11 @@ import {
   VirtualSmsHub,
   type SmsProductItem,
 } from "@/components/VirtualSmsHub";
-import { PublicDomainBooks } from "@/components/PublicDomainBooks";
+import { DigitalStoreHub } from "@/components/DigitalStoreHub";
+import {
+  finalizeDigitalPurchase,
+  type DigitalProductItem,
+} from "@/lib/ebooks.functions";
 import { finalizeSmsOrder } from "@/lib/sms.functions";
 import {
   finalizePaystackOrder,
@@ -323,7 +327,7 @@ const NAV_ITEMS: {
     },
     {
       id: "products",
-      label: "Books & Bestsellers",
+      label: "Ebooks & Guides",
       icon: BookOpen,
       accent: "text-emerald-300",
     },
@@ -414,6 +418,7 @@ function DashboardPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
   const [smsRefreshTick, setSmsRefreshTick] = useState(0);
+  const [ebookRefreshTick, setEbookRefreshTick] = useState(0);
 
   const [generatedPass, setGeneratedPass] = useState(() =>
     generateClientPassword(16)
@@ -694,6 +699,76 @@ function DashboardPage() {
     }
   }
 
+  async function handleDigitalCheckout(item: DigitalProductItem) {
+    if (!user?.email) return;
+    const codeKey = `ebook-${item.id}`;
+    setPayingCode(codeKey);
+    setStatusMessage(null);
+
+    const publicKey =
+      PAYSTACK_PUBLIC_KEY || import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
+    if (!publicKey) {
+      setStatusMessage("Paystack public key is missing.");
+      setPayingCode(null);
+      return;
+    }
+
+    try {
+      await ensurePaystackScript();
+      const PaystackPop = getPaystackInline();
+      if (!PaystackPop) {
+        setStatusMessage("Paystack popup was blocked.");
+        setPayingCode(null);
+        return;
+      }
+
+      const reference = generateReference();
+      const handler = PaystackPop.setup({
+        key: publicKey,
+        email: user.email,
+        amount: item.priceNgn * 100,
+        currency: "NGN",
+        ref: reference,
+        callback: (response: { reference: string }) => {
+          void (async () => {
+            try {
+              await (
+                finalizeDigitalPurchase as (args: {
+                  data: { reference: string; userId: string; itemId: string };
+                }) => Promise<unknown>
+              )({
+                data: {
+                  reference: response.reference,
+                  userId: user.id,
+                  itemId: item.id,
+                },
+              });
+              setStatusMessage(
+                `Unlocked "${item.title}". Click Download on the card to save your file.`
+              );
+              setEbookRefreshTick((t) => t + 1);
+            } catch (err: unknown) {
+              const detail =
+                err instanceof Error ? err.message : "Unlock failed.";
+              setStatusMessage(
+                `Payment received (${response.reference}), but unlocking failed: ${detail}`
+              );
+            } finally {
+              setPayingCode(null);
+            }
+          })();
+        },
+        onClose: () => setPayingCode(null),
+      });
+      handler.openIframe();
+    } catch (err: unknown) {
+      setStatusMessage(
+        err instanceof Error ? err.message : "Unable to open Paystack."
+      );
+      setPayingCode(null);
+    }
+  }
+
   async function handleSignOut() {
     await supabase.auth.signOut();
     await navigate({ to: "/auth" });
@@ -886,7 +961,7 @@ function DashboardPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search VPN, SMS, books..."
+              placeholder="Search VPN, SMS, guides..."
               className="w-full rounded-full border border-white/[0.08] bg-[#050A15] py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 transition focus:border-[#00F59B]/50 focus:outline-none"
             />
           </div>
@@ -1249,7 +1324,7 @@ function DashboardPage() {
                       >
                         <span className="flex items-center gap-2.5">
                           <BookOpen className="h-4 w-4 text-emerald-300" />
-                          Books &amp; Bestsellers
+                          Ebooks &amp; Guides
                         </span>
                         <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
                       </button>
@@ -1544,9 +1619,16 @@ function DashboardPage() {
           </ScrollFloat>
         )}
 
-        {activeTab === "products" && (
+        {activeTab === "products" && user && (
           <ScrollFloat>
-            <PublicDomainBooks globalSearchQuery={searchQuery} />
+            <DigitalStoreHub
+              userId={user.id}
+              globalSearchQuery={searchQuery}
+              payingCode={payingCode}
+              refreshTrigger={ebookRefreshTick}
+              onBuyItem={(item) => void handleDigitalCheckout(item)}
+              onError={(msg) => setStatusMessage(msg)}
+            />
           </ScrollFloat>
         )}
 
