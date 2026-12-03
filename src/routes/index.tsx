@@ -41,42 +41,42 @@ function IndexRoute() {
         {
             question: "What is EspritAccess?",
             answer:
-                "EspritAccess is a digital access platform where you can get WireGuard VPN access, one-time virtual numbers, and practical ebooks or digital guides from one Naira-enabled account.",
+                "EspritAccess is a digital access platform where you can get 30-day WireGuard access, one-time virtual numbers, and practical ebooks or guides from one Naira-enabled account.",
         },
         {
             question: "Can I pay in Nigerian Naira without a dollar card?",
             answer:
-                "Yes. EspritAccess supports local payments in Nigerian Naira through Paystack so you can fund and manage your access directly without needing a foreign card.",
+                "Yes. EspritAccess supports payments in Nigerian Naira through Paystack so you can pay locally without needing an international payment card.",
         },
         {
             question: "Why use dedicated ISP WireGuard access instead of a shared slot?",
             answer:
-                "Shared slots split one IP across multiple users and are more likely to get flagged on strict platforms. Dedicated ISP options give you isolated connectivity built for consistency, survey workflows, and AI data annotation or testing tasks.",
+                "Shared slots split one IP across multiple users and carry higher flag risk. Dedicated ISP options focus on isolated connectivity for survey workflows, AI data annotation, user testing, and consistent sessions.",
         },
         {
             question: "How do I receive and use my VPN access?",
             answer:
-                "After payment and provisioning, your 30-day access details and WireGuard configuration are delivered in your dashboard along with step-by-step setup instructions.",
+                "After payment and provisioning, your 30-day access details and WireGuard configuration are available in your dashboard along with setup guidance.",
         },
         {
             question: "Which countries are supported?",
             answer:
-                "Our priority regions include the United States, United Kingdom, Australia, Canada, and Germany, subject to current plan and availability at checkout.",
+                "Our priority regions include the United States, United Kingdom, Australia, Canada, and Germany, subject to plan selection and current availability.",
         },
         {
             question: "What are one-time virtual numbers used for?",
             answer:
-                "Virtual numbers help you receive verification codes on supported platforms and countries without relying on your personal SIM card.",
+                "Virtual numbers help you receive verification codes on supported platforms and countries without using your personal SIM card.",
         },
         {
-            question: "Can I buy ebooks and learning guides from EspritAccess?",
+            question: "Can I buy ebooks from EspritAccess?",
             answer:
-                "Yes. Alongside connectivity and verification tools, you can pick up practical ebooks and digital guides inside EspritAccess.",
+                "Yes. EspritAccess also offers practical ebooks and guides covering personal finance, habits, and digital execution.",
         },
         {
-            question: "What if I need help with setup or my order?",
+            question: "What if I need help?",
             answer:
-                "Reach out to our support team using the support email in the footer for help with account access, WireGuard configuration, or purchases.",
+                "Contact our support team using the support email on this page for help with account access, WireGuard setup, or purchases.",
         },
     ];
 
@@ -164,9 +164,10 @@ function IndexRoute() {
                                 </h1>
 
                                 <p className="mt-6 max-w-2xl text-base leading-8 text-zinc-400 sm:text-lg">
-                                    Get 30-day WireGuard access with dedicated ISP options across
-                                    key regions, one-time virtual numbers, and practical ebooks
-                                    from one platform—paid easily in Nigerian Naira.
+                                    Get 30-day WireGuard access with dedicated ISP options,
+                                    one-time virtual numbers, and practical ebooks from one
+                                    platform—paid easily in Nigerian Naira without needing a
+                                    dollar card.
                                 </p>
 
                                 <div className="mt-9 flex flex-wrap gap-3.5">
@@ -189,7 +190,7 @@ function IndexRoute() {
                                 <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-xs text-zinc-400">
                                     <span className="flex items-center gap-2">
                                         <CheckCircle2 size={15} className="text-[#00D995]" />
-                                        Pay in Naira via Paystack
+                                        Local Naira payments
                                     </span>
                                     <span className="flex items-center gap-2">
                                         <CheckCircle2 size={15} className="text-[#00D995]" />
@@ -240,9 +241,9 @@ function IndexRoute() {
                                     </div>
 
                                     <div className="mt-5 rounded-xl border border-white/10 bg-black/50 p-4 text-xs leading-6 text-zinc-400">
-                                        Designed for users who need cleaner, more consistent access
-                                        for research, surveys, AI annotation, and testing without
-                                        hunting for a dollar card.
+                                        Built for users who need dedicated ISP consistency for
+                                        surveys, AI data annotation, and testing with Naira
+                                        checkout.
                                     </div>
                                 </div>
                             </div>
@@ -263,8 +264,8 @@ function IndexRoute() {
                                 Your digital essentials, in one place.
                             </h2>
                             <p className="mt-4 text-sm leading-7 text-zinc-400">
-                                Everything you need for remote tasks, verification, and practical
-                                learning—managed under one account.
+                                Explore services and resources designed to make digital access
+                                more reliable and convenient.
                             </p>
                         </div>
 
@@ -276,9 +277,9 @@ function IndexRoute() {
                                 </div>
                                 <h3 className="mt-5 text-lg font-bold">WireGuard ISP Access</h3>
                                 <p className="mt-3 text-sm leading-6 text-zinc-400">
-                                    30-day configuration access with dedicated ISP options across
-                                    supported countries like the US, UK, Australia, Canada, and
-                                    Germany.
+                                    30-day WireGuard configuration access with dedicated ISP
+                                    options across supported regions, managed through your
+                                    account.
                                 </p>
                             </div>
 
@@ -288,8 +289,8 @@ function IndexRoute() {
                                 </div>
                                 <h3 className="mt-5 text-lg font-bold">One-Time Numbers</h3>
                                 <p className="mt-3 text-sm leading-6 text-zinc-400">
-                                    Get virtual numbers for supported services and verification
-                                    flows without exposing your primary phone line.
+                                    Get virtual phone numbers for supported countries,
+                                    platforms, and verification services.
                                 </p>
                             </div>
 
@@ -299,8 +300,8 @@ function IndexRoute() {
                                 </div>
                                 <h3 className="mt-5 text-lg font-bold">Ebooks & Guides</h3>
                                 <p className="mt-3 text-sm leading-6 text-zinc-400">
-                                    Practical books on personal finance, discipline, and digital
-                                    skills—including titles like Money Doesn&apos;t Have to Be Hard.
+                                    Discover ebooks, practical guides, and digital learning
+                                    materials across finance and personal growth.
                                 </p>
                             </div>
 
@@ -308,10 +309,10 @@ function IndexRoute() {
                                 <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
                                     <Lock size={22} />
                                 </div>
-                                <h3 className="mt-5 text-lg font-bold">Account-Based Control</h3>
+                                <h3 className="mt-5 text-lg font-bold">Account & Setup Control</h3>
                                 <p className="mt-3 text-sm leading-6 text-zinc-400">
-                                    View active plans, validity windows, setup guides, and order
-                                    history in one clear dashboard.
+                                    Access your configurations, 30-day validity status, and
+                                    setup instructions from one account.
                                 </p>
                             </div>
 
@@ -331,11 +332,11 @@ function IndexRoute() {
                                 WHY ESPRITACCESS
                             </p>
                             <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-                                Built to protect your time and workflow.
+                                More reliability. Less hassle.
                             </h2>
                             <p className="mt-4 text-sm leading-7 text-zinc-400">
-                                Avoid crowded shared slots and foreign-card headaches with a
-                                structured Naira platform made for reliable access.
+                                We bring useful digital services together and make them easier
+                                to access in Naira without needing a dollar card.
                             </p>
                         </div>
 
@@ -346,10 +347,10 @@ function IndexRoute() {
                                     <Wallet size={21} />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold">Local Naira Checkout</h3>
+                                    <h3 className="font-bold">Pay in Nigerian Naira</h3>
                                     <p className="mt-2 text-sm leading-6 text-zinc-400">
-                                        Pay in Naira via Paystack using familiar local options
-                                        instead of relying on an international dollar card.
+                                        Make payments locally through Paystack without depending
+                                        on an international payment card.
                                     </p>
                                 </div>
                             </div>
@@ -359,11 +360,11 @@ function IndexRoute() {
                                     <ShieldCheck size={21} />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold">Dedicated ISP Focus</h3>
+                                    <h3 className="font-bold">Dedicated ISP Options</h3>
                                     <p className="mt-2 text-sm leading-6 text-zinc-400">
-                                        Designed around dedicated ISP routing rather than
-                                        oversubscribed shared slots, helping reduce friction on
-                                        survey, testing, and AI annotation platforms.
+                                        Access dedicated ISP options via WireGuard built for
+                                        consistency on surveys, user testing, and AI annotation
+                                        workflows.
                                     </p>
                                 </div>
                             </div>
@@ -373,10 +374,10 @@ function IndexRoute() {
                                     <BookOpen size={21} />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold">Practical Ebooks & Resources</h3>
+                                    <h3 className="font-bold">Useful Learning Resources</h3>
                                     <p className="mt-2 text-sm leading-6 text-zinc-400">
-                                        Access affordable digital books and guides covering money
-                                        management, habits, and practical execution.
+                                        Find ebooks and practical digital resources that support
+                                        learning, personal development, and financial clarity.
                                     </p>
                                 </div>
                             </div>
@@ -386,10 +387,10 @@ function IndexRoute() {
                                     <Smartphone size={21} />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold">Virtual Number Convenience</h3>
+                                    <h3 className="font-bold">One-Time Number Access</h3>
                                     <p className="mt-2 text-sm leading-6 text-zinc-400">
-                                        Request one-time numbers for supported countries and
-                                        platforms inside the same ecosystem.
+                                        Get virtual numbers for supported platforms and countries
+                                        in the same place as your access plans.
                                     </p>
                                 </div>
                             </div>
@@ -399,10 +400,10 @@ function IndexRoute() {
                                     <CreditCard size={21} />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold">Transparent 30-Day Access</h3>
+                                    <h3 className="font-bold">Clear 30-Day Validity</h3>
                                     <p className="mt-2 text-sm leading-6 text-zinc-400">
-                                        Clear validity terms and visible plan details so you know
-                                        what you are getting before you pay.
+                                        Keep your purchases, 30-day access windows, and payment
+                                        records organized through your account.
                                     </p>
                                 </div>
                             </div>
@@ -412,10 +413,10 @@ function IndexRoute() {
                                     <Zap size={21} />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold">One Customer Dashboard</h3>
+                                    <h3 className="font-bold">One Account</h3>
                                     <p className="mt-2 text-sm leading-6 text-zinc-400">
-                                        Keep your WireGuard configurations, virtual number orders,
-                                        ebooks, and support details in one place.
+                                        Manage your WireGuard configurations, virtual numbers, and
+                                        ebooks from one straightforward dashboard.
                                     </p>
                                 </div>
                             </div>
@@ -424,7 +425,7 @@ function IndexRoute() {
                     </div>
                 </section>
 
-                {/* VPN Pricing */}
+                {/* Pricing */}
                 <section id="pricing" className="scroll-mt-24 py-20 sm:py-24">
                     <div className="mx-auto max-w-7xl px-5 sm:px-8">
 
@@ -434,11 +435,12 @@ function IndexRoute() {
                                     30-DAY ACCESS PLANS
                                 </p>
                                 <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-                                    Choose the setup that fits your goal.
+                                    Choose your access plan.
                                 </h2>
                                 <p className="mt-4 max-w-xl text-sm leading-7 text-zinc-400">
-                                    Compare available plans, supported regions, and 30-day
-                                    validity details before checkout.
+                                    Select the 30-day plan that fits your needs. Check
+                                    supported locations, delivery format, and details before
+                                    purchasing.
                                 </p>
                             </div>
 
@@ -466,7 +468,7 @@ function IndexRoute() {
                                             <h3 className="text-xl font-bold">{plan.name}</h3>
                                             {featured && (
                                                 <span className="rounded-full bg-[#00D995]/10 px-3 py-1 text-[11px] font-semibold text-[#00D995]">
-                                                    Recommended
+                                                    Popular
                                                 </span>
                                             )}
                                         </div>
@@ -535,8 +537,7 @@ function IndexRoute() {
                                 Questions? We&apos;ve got answers.
                             </h2>
                             <p className="mt-4 text-sm text-zinc-400">
-                                Clear answers on WireGuard access, Naira payments, virtual
-                                numbers, and digital guides.
+                                Find out more about EspritAccess and the services we offer.
                             </p>
                         </div>
 
@@ -570,8 +571,9 @@ function IndexRoute() {
                                 Ready to access more?
                             </h2>
                             <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-zinc-400">
-                                Create your EspritAccess account to manage your WireGuard
-                                setup, virtual numbers, and digital resources in one place.
+                                Create your EspritAccess account and explore 30-day access
+                                plans, virtual numbers, and digital resources from one
+                                convenient platform.
                             </p>
                             <Link
                                 to="/auth"
@@ -605,8 +607,8 @@ function IndexRoute() {
                                 </span>
                             </Link>
                             <p className="mt-4 max-w-xs text-sm leading-6 text-zinc-500">
-                                Your gateway to digital access, dedicated connectivity options,
-                                and practical online resources.
+                                Your gateway to digital access, connectivity, and useful
+                                online resources.
                             </p>
                         </div>
 

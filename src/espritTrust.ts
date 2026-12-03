@@ -1,10 +1,7 @@
-export type ConnectionStatus = "connected" | "disconnected" | "expired";
-
 export interface PricingPlan {
-    id: "standard" | "plus" | "pro";
+    id: string;
     name: string;
     priceDisplay: string;
-    billingPeriod: "Monthly" | "Annual";
     billingLabel: string;
     summary: string;
     features: string[];
@@ -15,90 +12,51 @@ export const SUPPORT_EMAIL = "Espritaccess360@gmail.com";
 
 export const PRICING_PLANS: PricingPlan[] = [
     {
-        id: "standard",
-        name: "Standard",
-        priceDisplay: "₦3,999",
-        billingPeriod: "Monthly",
-        billingLabel: "Monthly Billing · ₦3,999 / month",
-        summary: "VPN access for everyday browsing and general internet use.",
+        id: "starter",
+        name: "Standard Access",
+        priceDisplay: "₦4,500",
+        billingLabel: "30-day validity • Naira checkout",
+        summary:
+            "Entry-level 30-day access for general browsing and standard connectivity needs.",
         features: [
-            "30-day VPN access",
-            "Suitable for everyday browsing",
-            "Configuration and device setup instructions",
-            `Support via ${SUPPORT_EMAIL}`,
+            "30-day active validity window",
+            "WireGuard configuration & setup guide",
+            "Supported across standard available regions",
+            "Pay in Naira without a dollar card",
         ],
-        preCheckoutNote: "Standard is designed for everyday browsing.",
+        preCheckoutNote:
+            "For casual browsing and standard access. Check region availability before checkout.",
     },
     {
         id: "plus",
-        name: "Plus",
-        priceDisplay: "₦6,999",
-        billingPeriod: "Monthly",
-        billingLabel: "Monthly Billing · ₦6,999 / month",
-        summary: "VPN access for users who need connectivity for online survey activities.",
+        name: "Dedicated ISP Pro",
+        priceDisplay: "₦9,500",
+        billingLabel: "30-day validity • Dedicated ISP focus",
+        summary:
+            "Built for users who need dedicated ISP consistency for surveys, AI annotation, and testing.",
         features: [
-            "30-day VPN access",
-            "Suitable for online survey activities",
-            "Device setup assistance",
-            "Order and transaction history in dashboard",
+            "30-day dedicated ISP configuration access",
+            "Priority regions: US, UK, Australia, Canada & Germany",
+            "WireGuard delivery via dashboard & setup guide",
+            "Lower shared-slot contention for serious tasks",
         ],
         preCheckoutNote:
-            "Survey platform compatibility is not guaranteed.",
+            "Recommended for survey, user-testing, and AI data annotation workflows. Verify target region before payment.",
     },
     {
-        id: "pro",
-        name: "Pro",
-        priceDisplay: "₦8,500",
-        billingPeriod: "Monthly",
-        billingLabel: "Monthly Billing · ₦8,500 / month",
-        summary: "VPN access for annotation-related work.",
+        id: "bundle",
+        name: "Worker Bundle",
+        priceDisplay: "₦14,000",
+        billingLabel: "30-day ISP + verification & guides",
+        summary:
+            "Combines dedicated ISP access with virtual number convenience and practical digital guides.",
         features: [
-            "30-day VPN access",
-            "Suitable for annotation-related activities",
-            "Configuration and device setup assistance",
-            `Support via ${SUPPORT_EMAIL}`,
+            "30-day dedicated ISP WireGuard access",
+            "Access to virtual numbers & digital guides in-platform",
+            "Target regions including US, UK, AU, CA & DE",
+            "All managed inside one EspritAccess account",
         ],
         preCheckoutNote:
-            "Individual annotation platform requirements may vary.",
+            "Availability of specific countries and verification numbers depends on live provider stock at checkout.",
     },
 ];
-
-export function getConnectionIndicator(status: ConnectionStatus) {
-    switch (status) {
-        case "connected":
-            return {
-                label: "Connected",
-                dotClass: "bg-emerald-500",
-                pillClass:
-                    "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-            };
-
-        case "expired":
-            return {
-                label: "Expired",
-                dotClass: "bg-amber-400",
-                pillClass:
-                    "border-amber-500/30 bg-amber-500/10 text-amber-300",
-            };
-
-        default:
-            return {
-                label: "Not Activated",
-                dotClass: "bg-slate-400",
-                pillClass:
-                    "border-slate-500/30 bg-slate-500/10 text-slate-300",
-            };
-    }
-}
-
-export function generateClientPassword(length = 16): string {
-    const safeLength = Math.max(12, Math.min(64, length));
-
-    const chars =
-        "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_+=";
-
-    const array = new Uint32Array(safeLength);
-    crypto.getRandomValues(array);
-
-    return Array.from(array, (n) => chars[n % chars.length]).join("");
-}
