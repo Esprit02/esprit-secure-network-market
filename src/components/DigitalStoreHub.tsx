@@ -24,7 +24,7 @@ const CATEGORIES: ("All" | DigitalCategory)[] = [
     "Classics",
 ];
 
-interface DigitalStoreHubProps {
+export interface DigitalStoreHubProps {
     userId: string;
     globalSearchQuery: string;
     payingCode: string | null;
@@ -158,8 +158,8 @@ export function DigitalStoreHub({
                         type="button"
                         onClick={() => setSelectedCategory(cat)}
                         className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${selectedCategory === cat
-                            ? "bg-[#00F59B] text-[#040812]"
-                            : "border border-white/[0.08] bg-[#050A15] text-slate-300 hover:text-white"
+                                ? "bg-[#00F59B] text-[#040812]"
+                                : "border border-white/[0.08] bg-[#050A15] text-slate-300 hover:text-white"
                             }`}
                     >
                         {cat}
