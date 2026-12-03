@@ -25,6 +25,7 @@ export type Database = {
           user_id: string
           vpn_vault_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_ngn: number
           created_at?: string
@@ -68,6 +69,7 @@ export type Database = {
           timezone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -102,6 +104,7 @@ export type Database = {
           is_sold: boolean
           plan_type: string
         }
+        ComputedFields: never
         Insert: {
           api_key_or_config: string
           created_at?: string
