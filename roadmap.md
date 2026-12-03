@@ -14,3 +14,9 @@
 ## ESPRITACCESS visual redesign (2026-11-03) — CLOSED HERE, user's decision
 - [x] User asked for a full redesign of the espritaccess.com.ng site (reference image, light/dark mode, new brand colors #061A35/#0B2545/#16C784, header, hero, features, services, blog, footer) while preserving its Supabase/Vercel/Paystack stack.
 - [x] User chose: do the redesign in the original environment (their own GitHub/Vercel project) — outside this chat's reach. No work possible or performed here.
+
+
+## EspritAccess premium visual redesign (2026-12-03)
+- [ ] Replace the current visual system with the user’s obsidian, antique-gold, and ivory identity.
+- [ ] Restyle the existing homepage, service/pricing content, customer dashboard, and existing interfaces without changing functionality.
+- [ ] Validate the preview and build; keep authentication, payment, and backend behavior intact.
