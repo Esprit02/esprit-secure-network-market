@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { useEffect } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -9,6 +10,11 @@ import {
     ArrowRight,
     CheckCircle2,
     Mail,
+    BookOpen,
+    Wallet,
+    Lock,
+    Headphones,
+    Zap,
 } from "lucide-react";
 import { PRICING_PLANS, SUPPORT_EMAIL } from "../espritTrust";
 
@@ -16,284 +22,436 @@ export const Route = createFileRoute("/")({
     component: IndexRoute,
 });
 
-function ScrollFloat({
-    children,
-    delay = 0,
-    className = "",
-}: {
-    children: ReactNode;
-    delay?: number;
-    className?: string;
-}) {
-    const ref = useRef<HTMLDivElement | null>(null);
-    const [visible, setVisible] = useState(false);
-
-    useEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-
-        const observer = new IntersectionObserver(
-            ([entry]) => {
-                if (entry.isIntersecting) {
-                    setVisible(true);
-                    observer.unobserve(el);
-                }
-            },
-            { threshold: 0.12, rootMargin: "0px 0px -30px 0px" }
-        );
-
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, []);
-
-    return (
-        <div
-            ref={ref}
-            style={{ transitionDelay: `${delay}ms` }}
-            className={`transform transition-all duration-700 ease-out ${visible
-                    ? "translate-y-0 scale-100 opacity-100"
-                    : "translate-y-8 scale-[0.985] opacity-0"
-                } ${className}`}
-        >
-            {children}
-        </div>
-    );
-}
-
 function IndexRoute() {
     const navigate = useNavigate();
 
-    // Prevent logged-in users from landing back here via phone Back button
     useEffect(() => {
         let active = true;
+
         supabase.auth.getSession().then(({ data }) => {
             if (active && data.session?.user) {
-                navigate({ to: "/dashboard", replace: true });
+                void navigate({ to: "/dashboard", replace: true });
             }
         });
+
         return () => {
             active = false;
         };
     }, [navigate]);
 
+    const faqs = [
+        {
+            question: "What is EspritAccess?",
+            answer:
+                "EspritAccess is a digital access platform where you can purchase VPN services, explore virtual numbers, and access ebooks and other digital resources from one account.",
+        },
+        {
+            question: "Can I pay in Nigerian Naira?",
+            answer:
+                "Yes. EspritAccess supports payments in Nigerian Naira through Paystack, making it easier to pay locally without needing an international payment card.",
+        },
+        {
+            question: "What makes the VPN service different?",
+            answer:
+                "Our VPN offering focuses on reliable connectivity and dedicated-IP options where available. Supported locations and access details depend on the selected plan and provider availability.",
+        },
+        {
+            question: "How do I receive my VPN access?",
+            answer:
+                "After a successful payment and provisioning, your assigned VPN configuration will be made available through your account dashboard, together with setup guidance.",
+        },
+        {
+            question: "Which countries are supported?",
+            answer:
+                "Supported VPN locations depend on current provider availability. Check the available options before purchasing your plan.",
+        },
+        {
+            question: "What are virtual numbers used for?",
+            answer:
+                "Virtual numbers provide access to phone numbers for supported online services and verification purposes. Availability depends on the country, platform and number provider.",
+        },
+        {
+            question: "Can I buy ebooks from EspritAccess?",
+            answer:
+                "Yes. EspritAccess is also a digital resource destination where you can discover ebooks, practical guides and learning materials.",
+        },
+        {
+            question: "What if I need help?",
+            answer:
+                "You can contact our support team using the support email provided on this page. We can assist with account access, purchases and service-related questions.",
+        },
+    ];
+
     return (
-        <div className="relative min-h-screen w-full overflow-x-hidden bg-[#040812] text-slate-100 antialiased selection:bg-[#00F59B]/25 selection:text-[#00F59B]">
-            {/* Deep Navy Ambient Emerald & Warm Amber Glow */}
-            <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_10%,rgba(0,245,155,0.10),transparent_40%),radial-gradient(circle_at_88%_22%,rgba(245,158,11,0.07),transparent_38%),radial-gradient(circle_at_50%_90%,rgba(16,185,129,0.08),transparent_45%)]" />
+        <div className="min-h-screen overflow-x-hidden bg-black text-white selection:bg-[#00D995]/30 selection:text-white">
 
-            {/* Clean Top Brand Bar */}
-            <header className="relative z-30 mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-5 pb-2 sm:px-6">
-                <Link to="/" className="group flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00F59B] text-xs font-black text-[#040812] shadow-[0_0_20px_rgba(0,245,155,0.22)] transition-transform group-hover:scale-105">
-                        EA
-                    </span>
-                    <span className="text-lg font-extrabold tracking-tight text-white">
-                        Esprit<span className="text-[#00F59B]">Access</span>
-                    </span>
-                </Link>
+            {/* Navigation */}
+            <header className="sticky top-0 z-50 border-b border-white/10 bg-black/95 backdrop-blur-xl">
+                <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
 
-                <div className="flex items-center gap-2.5">
-                    <Link
-                        to="/auth"
-                        className="rounded-full border border-white/[0.08] bg-[#081020]/90 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#00F59B]/40 hover:text-white"
-                    >
-                        Login
+                    <Link to="/" className="flex items-center gap-2.5">
+                        <img
+                            src="/favicon.png"
+                            alt="EspritAccess"
+                            className="h-9 w-9 object-contain"
+                        />
+                        <span className="text-lg font-bold tracking-tight">
+                            Esprit<span className="text-[#00D995]">Access</span>
+                        </span>
                     </Link>
-                    <Link
-                        to="/auth"
-                        className="rounded-full bg-[#00F59B] px-4 py-2 text-xs font-bold text-[#040812] shadow-[0_0_20px_rgba(0,245,155,0.28)] transition hover:bg-emerald-300"
-                    >
-                        Get Started
-                    </Link>
+
+                    <nav className="hidden items-center gap-7 text-sm text-zinc-400 md:flex">
+                        <a href="#services" className="transition hover:text-white">
+                            Services
+                        </a>
+                        <a href="#why-esprit" className="transition hover:text-white">
+                            Why EspritAccess
+                        </a>
+                        <a href="#pricing" className="transition hover:text-white">
+                            Pricing
+                        </a>
+                        <a href="#faq" className="transition hover:text-white">
+                            FAQ
+                        </a>
+                    </nav>
+
+                    <div className="flex items-center gap-2">
+                        <Link
+                            to="/auth"
+                            className="rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-white transition hover:border-[#00D995] hover:text-[#00D995]"
+                        >
+                            Login
+                        </Link>
+                        <Link
+                            to="/auth"
+                            className="rounded-full bg-[#00D995] px-4 py-2 text-sm font-bold text-black transition hover:bg-[#00BD83]"
+                        >
+                            Get Started
+                        </Link>
+                    </div>
                 </div>
             </header>
 
-            {/* Main Floating Content Stack */}
-            <main className="relative z-10 mx-auto w-full max-w-6xl space-y-10 px-4 pb-20 pt-5 sm:px-6 sm:pt-8">
-                {/* Floating Hero Section */}
-                <ScrollFloat>
-                    <section className="relative overflow-hidden rounded-3xl border border-white/[0.07] bg-gradient-to-br from-[#0B1528]/90 via-[#070E1C]/95 to-[#040812]/95 p-6 shadow-[0_24px_70px_rgba(0,0,0,0.85),0_0_32px_rgba(0,245,155,0.10)] backdrop-blur-xl sm:p-12">
-                        <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-[#00F59B]/10 blur-3xl" />
-                        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl" />
+            <main>
 
-                        <div className="relative max-w-3xl">
-                            <span className="inline-flex items-center gap-2 rounded-full border border-[#00F59B]/25 bg-[#00F59B]/10 px-3.5 py-1 text-xs font-semibold text-[#00F59B]">
-                                <ShieldCheck className="h-3.5 w-3.5" />
-                                Unified Digital Access &amp; Connectivity
-                            </span>
+                {/* Hero */}
+                <section className="relative border-b border-white/10">
+                    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(0,217,149,0.09),transparent_55%)]" />
 
-                            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
-                                animate-spin Connectivity &amp;{" "}
-                                <span className="bg-gradient-to-r from-[#00F59B] via-emerald-300 to-amber-300 bg-clip-text text-transparent">
-                                    Digital Tools
-                                </span>{" "}
-                                in One Account
+                    <div className="relative mx-auto max-w-7xl px-5 py-24 sm:px-8 sm:py-32">
+
+                        <div className="max-w-3xl">
+                            <div className="inline-flex items-center gap-2 rounded-full border border-[#00D995]/20 bg-[#00D995]/5 px-4 py-2 text-xs font-semibold text-[#00D995]">
+                                <ShieldCheck size={15} />
+                                YOUR GATEWAY TO DIGITAL ACCESS
+                            </div>
+
+                            <h1 className="mt-7 text-4xl font-bold leading-tight tracking-tight sm:text-6xl lg:text-7xl">
+                                Digital access.
+                                <br />
+                                <span className="text-[#00D995]">
+                                    Made simpler.
+                                </span>
                             </h1>
 
-                            <p className="mt-5 text-base leading-relaxed text-slate-300 sm:text-lg">
-                                Get instant virtual SMS numbers, 30-day monthly VPN plans, and
-                                Ebooks &amp; study tools from one clear dashboard — with
-                                flexible pay-as-you-go or monthly options.
+                            <p className="mt-6 max-w-2xl text-base leading-8 text-zinc-400 sm:text-lg">
+                                Access VPN services, virtual numbers, ebooks and useful digital
+                                resources from one platform. Pay conveniently in Nigerian
+                                Naira and manage your purchases from one account.
                             </p>
 
-                            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                            <div className="mt-9 flex flex-wrap gap-3">
                                 <Link
                                     to="/auth"
-                                    className="inline-flex items-center gap-2 rounded-full bg-[#00F59B] px-6 py-3.5 text-sm font-bold text-[#040812] shadow-[0_0_26px_rgba(0,245,155,0.3)] transition hover:-translate-y-0.5 hover:bg-emerald-300"
+                                    className="inline-flex items-center gap-2 rounded-lg bg-[#00D995] px-6 py-3.5 text-sm font-bold text-black transition hover:bg-[#00BD83]"
                                 >
-                                    Get Started
-                                    <ArrowRight className="h-4 w-4" />
+                                    Create an account
+                                    <ArrowRight size={17} />
                                 </Link>
-                                <Link
-                                    to="/auth"
-                                    className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#060C18]/90 px-6 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:border-amber-400/40"
+
+                                <a
+                                    href="#services"
+                                    className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-[#00D995] hover:text-[#00D995]"
                                 >
-                                    Login
-                                </Link>
+                                    Explore services
+                                </a>
+                            </div>
+
+                            <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 text-xs text-zinc-500">
+                                <span className="flex items-center gap-2">
+                                    <CheckCircle2 size={15} className="text-[#00D995]" />
+                                    Local Naira payments
+                                </span>
+                                <span className="flex items-center gap-2">
+                                    <CheckCircle2 size={15} className="text-[#00D995]" />
+                                    Multiple digital services
+                                </span>
+                                <span className="flex items-center gap-2">
+                                    <CheckCircle2 size={15} className="text-[#00D995]" />
+                                    One customer account
+                                </span>
                             </div>
                         </div>
-                    </section>
-                </ScrollFloat>
+                    </div>
+                </section>
 
-                {/* Floating Core Services Section */}
-                <ScrollFloat delay={80}>
-                    <section
-                        id="services"
-                        className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.82),0_0_24px_rgba(0,245,155,0.06)] backdrop-blur-xl sm:p-10"
-                    >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                                <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                                    Everything Managed From One Dashboard
-                                </h2>
-                                <p className="mt-2 text-sm text-slate-400">
-                                    Order virtual numbers, activate your 30-day VPN, or download
-                                    Ebooks &amp; templates in seconds.
-                                </p>
-                            </div>
-                            <span className="rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
-                                Instant Access
-                            </span>
-                        </div>
+                {/* Services */}
+                <section id="services" className="scroll-mt-24 py-20 sm:py-24">
+                    <div className="mx-auto max-w-7xl px-5 sm:px-8">
 
-                        <div className="mt-8 grid gap-5 md:grid-cols-3">
-                            <div className="group rounded-2xl border border-white/[0.07] bg-[#050A15]/90 p-6 shadow-[0_12px_32px_rgba(0,0,0,0.65)] transition-all duration-300 hover:-translate-y-1 hover:border-[#00F59B]/35 hover:shadow-[0_18px_40px_rgba(0,245,155,0.14)]">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#00F59B]/25 bg-[#00F59B]/10">
-                                    <Globe className="h-5 w-5 text-[#00F59B]" />
-                                </div>
-                                <h3 className="mt-4 text-lg font-bold text-white">
-                                    Monthly ISP VPN Access
-                                </h3>
-                                <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                                    Dedicated 30-day VPN plans across major countries with
-                                    step-by-step setup guides for Android, iOS, and Windows.
-                                </p>
-                            </div>
-
-                            <div className="group rounded-2xl border border-white/[0.07] bg-[#050A15]/90 p-6 shadow-[0_12px_32px_rgba(0,0,0,0.65)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-400/35 hover:shadow-[0_18px_40px_rgba(245,158,11,0.14)]">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10">
-                                    <Smartphone className="h-5 w-5 text-amber-400" />
-                                </div>
-                                <h3 className="mt-4 text-lg font-bold text-white">
-                                    Virtual SMS &amp; Ebooks
-                                </h3>
-                                <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                                    Get instant virtual numbers for verifications plus curated
-                                    Ebooks, project templates, and study guides inside your
-                                    account.
-                                </p>
-                            </div>
-
-                            <div className="group rounded-2xl border border-white/[0.07] bg-[#050A15]/90 p-6 shadow-[0_12px_32px_rgba(0,0,0,0.65)] transition-all duration-300 hover:-translate-y-1 hover:border-orange-400/35 hover:shadow-[0_18px_40px_rgba(251,146,60,0.14)]">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-400/25 bg-orange-400/10">
-                                    <CreditCard className="h-5 w-5 text-orange-400" />
-                                </div>
-                                <h3 className="mt-4 text-lg font-bold text-white">
-                                    Transparent Pricing
-                                </h3>
-                                <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                                    Pay per virtual number, download Ebooks once, or subscribe to
-                                    a 30-day VPN plan — all tracked cleanly via Paystack.
-                                </p>
-                            </div>
-                        </div>
-                    </section>
-                </ScrollFloat>
-
-                {/* Floating Pricing Section */}
-                <ScrollFloat delay={120}>
-                    <section
-                        id="pricing"
-                        className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-[#0A1324]/90 to-[#060B16]/95 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.82),0_0_24px_rgba(0,245,155,0.06)] backdrop-blur-xl sm:p-10"
-                    >
                         <div className="max-w-2xl">
-                            <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                                Clear Plans &amp; Instant Access
+                            <p className="text-xs font-bold uppercase tracking-widest text-[#00D995]">
+                                WHAT WE OFFER
+                            </p>
+                            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+                                Your digital essentials, in one place.
                             </h2>
-                            <p className="mt-2 text-sm text-slate-400">
-                                Create an account to order virtual numbers, Ebooks, or activate
-                                your 30-day VPN plan.
+                            <p className="mt-4 text-sm leading-7 text-zinc-400">
+                                Explore services and resources designed to make digital access
+                                more convenient.
                             </p>
                         </div>
 
-                        <div className="mt-8 grid gap-5 lg:grid-cols-3">
+                        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+
+                            <div className="rounded-xl border border-white/10 bg-[#090909] p-6 transition hover:border-[#00D995]/40">
+                                <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <Globe size={22} />
+                                </div>
+                                <h3 className="mt-5 text-lg font-bold">VPN Services</h3>
+                                <p className="mt-3 text-sm leading-6 text-zinc-400">
+                                    Explore VPN subscriptions and dedicated-IP options for
+                                    supported locations, with access managed through your account.
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl border border-white/10 bg-[#090909] p-6 transition hover:border-[#00D995]/40">
+                                <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <Smartphone size={22} />
+                                </div>
+                                <h3 className="mt-5 text-lg font-bold">Virtual Numbers</h3>
+                                <p className="mt-3 text-sm leading-6 text-zinc-400">
+                                    Explore virtual phone numbers for supported countries,
+                                    platforms and verification services.
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl border border-white/10 bg-[#090909] p-6 transition hover:border-[#00D995]/40">
+                                <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <BookOpen size={22} />
+                                </div>
+                                <h3 className="mt-5 text-lg font-bold">Ebooks & Resources</h3>
+                                <p className="mt-3 text-sm leading-6 text-zinc-400">
+                                    Discover ebooks, practical guides and digital learning
+                                    materials across different subjects.
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl border border-white/10 bg-[#090909] p-6 transition hover:border-[#00D995]/40">
+                                <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <Lock size={22} />
+                                </div>
+                                <h3 className="mt-5 text-lg font-bold">Privacy & Security</h3>
+                                <p className="mt-3 text-sm leading-6 text-zinc-400">
+                                    Explore digital privacy tools and resources that support
+                                    safer and more informed online activity.
+                                </p>
+                            </div>
+
+                        </div>
+                    </div>
+                </section>
+
+                {/* Why Choose EspritAccess */}
+                <section
+                    id="why-esprit"
+                    className="scroll-mt-24 border-y border-white/10 bg-[#050505] py-20 sm:py-24"
+                >
+                    <div className="mx-auto max-w-7xl px-5 sm:px-8">
+
+                        <div className="max-w-2xl">
+                            <p className="text-xs font-bold uppercase tracking-widest text-[#00D995]">
+                                WHY ESPRITACCESS
+                            </p>
+                            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+                                More access. Less hassle.
+                            </h2>
+                            <p className="mt-4 text-sm leading-7 text-zinc-400">
+                                We bring useful digital services together and make them easier
+                                to access from Nigeria.
+                            </p>
+                        </div>
+
+                        <div className="mt-10 grid gap-8 md:grid-cols-2">
+
+                            <div className="flex gap-4">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <Wallet size={21} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold">Pay in Nigerian Naira</h3>
+                                    <p className="mt-2 text-sm leading-6 text-zinc-400">
+                                        Make payments locally through Paystack without depending
+                                        on an international payment card.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-4">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <ShieldCheck size={21} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold">Dedicated-IP Options</h3>
+                                    <p className="mt-2 text-sm leading-6 text-zinc-400">
+                                        Access VPN options designed around reliable connectivity,
+                                        with dedicated IP availability depending on the selected
+                                        location and provider.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-4">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <BookOpen size={21} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold">Useful Learning Resources</h3>
+                                    <p className="mt-2 text-sm leading-6 text-zinc-400">
+                                        Find ebooks and practical digital resources that support
+                                        learning, personal development and knowledge.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-4">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <Smartphone size={21} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold">Virtual Number Access</h3>
+                                    <p className="mt-2 text-sm leading-6 text-zinc-400">
+                                        Explore numbers for supported platforms and countries
+                                        without searching across multiple providers.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-4">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <CreditCard size={21} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold">Convenient Payments</h3>
+                                    <p className="mt-2 text-sm leading-6 text-zinc-400">
+                                        Keep your purchases and payment records organised through
+                                        your customer account.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-4">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#00D995]/10 text-[#00D995]">
+                                    <Zap size={21} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold">One Account</h3>
+                                    <p className="mt-2 text-sm leading-6 text-zinc-400">
+                                        Manage your available services and purchases from one
+                                        straightforward dashboard.
+                                    </p>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                </section>
+
+                {/* VPN Pricing */}
+                <section id="pricing" className="scroll-mt-24 py-20 sm:py-24">
+                    <div className="mx-auto max-w-7xl px-5 sm:px-8">
+
+                        <div className="flex flex-wrap items-end justify-between gap-5">
+                            <div>
+                                <p className="text-xs font-bold uppercase tracking-widest text-[#00D995]">
+                                    VPN SUBSCRIPTIONS
+                                </p>
+                                <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+                                    Choose your VPN plan.
+                                </h2>
+                                <p className="mt-4 max-w-xl text-sm leading-7 text-zinc-400">
+                                    Select the subscription that suits your connectivity needs.
+                                    Check the included features and supported locations before
+                                    purchasing.
+                                </p>
+                            </div>
+
+                            <Link
+                                to="/auth"
+                                className="inline-flex items-center gap-2 text-sm font-semibold text-[#00D995] hover:text-white"
+                            >
+                                Create an account <ArrowRight size={16} />
+                            </Link>
+                        </div>
+
+                        <div className="mt-10 grid gap-5 lg:grid-cols-3">
                             {PRICING_PLANS.map((plan) => {
-                                const isFeatured = plan.id === "plus";
+                                const featured = plan.id === "plus";
+
                                 return (
                                     <div
                                         key={plan.id}
-                                        className={`flex flex-col justify-between rounded-2xl p-6 transition-all duration-300 hover:-translate-y-1 ${isFeatured
-                                                ? "border border-[#00F59B]/40 bg-[#050A15]/95 shadow-[0_18px_50px_rgba(0,245,155,0.16)]"
-                                                : "border border-white/[0.07] bg-[#050A15]/85 hover:border-white/20"
+                                        className={`flex flex-col rounded-xl border p-6 ${featured
+                                                ? "border-[#00D995]/50 bg-[#0A100D]"
+                                                : "border-white/10 bg-[#090909]"
                                             }`}
                                     >
-                                        <div>
-                                            <div className="flex items-center justify-between gap-2">
-                                                <h3 className="text-xl font-bold text-white">
-                                                    {plan.name}
-                                                </h3>
-                                                <span
-                                                    className={`rounded-full px-3 py-1 text-xs font-semibold ${isFeatured
-                                                            ? "border border-amber-400/30 bg-amber-400/15 text-amber-300"
-                                                            : "border border-[#00F59B]/25 bg-[#00F59B]/10 text-[#00F59B]"
-                                                        }`}
-                                                >
-                                                    {plan.billingPeriod}
+                                        <div className="flex items-center justify-between gap-3">
+                                            <h3 className="text-xl font-bold">{plan.name}</h3>
+                                            {featured && (
+                                                <span className="rounded-full bg-[#00D995]/10 px-3 py-1 text-[11px] font-semibold text-[#00D995]">
+                                                    Popular
                                                 </span>
-                                            </div>
-
-                                            <p className="mt-4 text-3xl font-extrabold tracking-tight text-white">
-                                                {plan.priceDisplay}
-                                            </p>
-                                            <p className="mt-1 text-xs font-medium text-[#00F59B]">
-                                                {plan.billingLabel}
-                                            </p>
-                                            <p className="mt-3 text-sm text-slate-400">
-                                                {plan.summary}
-                                            </p>
-
-                                            <ul className="mt-6 space-y-2.5 text-sm text-slate-200">
-                                                {plan.features.map((feature) => (
-                                                    <li
-                                                        key={feature}
-                                                        className="flex items-start gap-2.5"
-                                                    >
-                                                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00F59B]" />
-                                                        <span>{feature}</span>
-                                                    </li>
-                                                ))}
-                                            </ul>
+                                            )}
                                         </div>
 
-                                        <div className="mt-8 border-t border-white/[0.07] pt-5">
-                                            <p className="mb-4 text-xs text-slate-400">
+                                        <p className="mt-5 text-3xl font-extrabold">
+                                            {plan.priceDisplay}
+                                        </p>
+
+                                        <p className="mt-2 text-xs font-semibold text-[#00D995]">
+                                            {plan.billingLabel}
+                                        </p>
+
+                                        <p className="mt-4 text-sm leading-6 text-zinc-400">
+                                            {plan.summary}
+                                        </p>
+
+                                        <ul className="mt-6 flex-1 space-y-3">
+                                            {plan.features.map((feature) => (
+                                                <li
+                                                    key={feature}
+                                                    className="flex items-start gap-2.5 text-sm text-zinc-300"
+                                                >
+                                                    <CheckCircle2
+                                                        size={16}
+                                                        className="mt-0.5 shrink-0 text-[#00D995]"
+                                                    />
+                                                    {feature}
+                                                </li>
+                                            ))}
+                                        </ul>
+
+                                        <div className="mt-7 border-t border-white/10 pt-5">
+                                            <p className="mb-4 text-xs leading-5 text-zinc-500">
                                                 {plan.preCheckoutNote}
                                             </p>
+
                                             <Link
                                                 to="/auth"
-                                                className={`block w-full rounded-full py-3 text-center text-sm font-bold transition ${isFeatured
-                                                        ? "bg-[#00F59B] text-[#040812] shadow-[0_0_24px_rgba(0,245,155,0.28)] hover:bg-emerald-300"
-                                                        : "border border-[#00F59B]/35 bg-[#00F59B]/15 text-[#00F59B] hover:bg-[#00F59B] hover:text-[#040812]"
+                                                className={`block rounded-lg px-4 py-3 text-center text-sm font-bold transition ${featured
+                                                        ? "bg-[#00D995] text-black hover:bg-[#00BD83]"
+                                                        : "border border-white/15 text-white hover:border-[#00D995] hover:text-[#00D995]"
                                                     }`}
                                             >
                                                 Get Started
@@ -303,55 +461,148 @@ function IndexRoute() {
                                 );
                             })}
                         </div>
-                    </section>
-                </ScrollFloat>
+                    </div>
+                </section>
 
-                {/* Floating Footer */}
-                <ScrollFloat delay={150}>
-                    <footer className="rounded-2xl border border-white/[0.07] bg-[#081020]/90 px-6 py-8 text-sm text-slate-400 shadow-[0_16px_45px_rgba(0,0,0,0.75)] backdrop-blur-xl">
-                        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-                            <div>
-                                <p className="text-base font-bold text-white">
-                                    Esprit<span className="text-[#00F59B]">Access</span>
-                                </p>
-                                <p className="mt-1 flex items-center gap-2 text-xs text-slate-400">
-                                    <Mail className="h-3.5 w-3.5 text-[#00F59B]" />
-                                    <a
-                                        href={`mailto:${SUPPORT_EMAIL}`}
-                                        className="text-[#00F59B] hover:underline"
-                                    >
-                                        {SUPPORT_EMAIL}
-                                    </a>
-                                </p>
-                            </div>
+                {/* FAQ */}
+                <section
+                    id="faq"
+                    className="scroll-mt-24 border-y border-white/10 bg-[#050505] py-20 sm:py-24"
+                >
+                    <div className="mx-auto max-w-4xl px-5 sm:px-8">
 
-                            <div className="flex flex-wrap gap-5 text-xs font-medium">
-                                <Link
-                                    to="/setup-guide"
-                                    className="transition hover:text-[#00F59B]"
+                        <div className="text-center">
+                            <p className="text-xs font-bold uppercase tracking-widest text-[#00D995]">
+                                FREQUENTLY ASKED QUESTIONS
+                            </p>
+                            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+                                Questions? We've got answers.
+                            </h2>
+                            <p className="mt-4 text-sm text-zinc-400">
+                                Find out more about EspritAccess and the services we offer.
+                            </p>
+                        </div>
+
+                        <div className="mt-10 space-y-3">
+                            {faqs.map((faq) => (
+                                <details
+                                    key={faq.question}
+                                    className="group rounded-xl border border-white/10 bg-[#090909] px-5 py-4"
                                 >
+                                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-white">
+                                        {faq.question}
+                                        <span className="text-xl font-normal text-[#00D995] transition-transform group-open:rotate-45">
+                                            +
+                                        </span>
+                                    </summary>
+                                    <p className="mt-4 border-t border-white/10 pt-4 text-sm leading-7 text-zinc-400">
+                                        {faq.answer}
+                                    </p>
+                                </details>
+                            ))}
+                        </div>
+
+                    </div>
+                </section>
+
+                {/* Final CTA */}
+                <section className="py-20">
+                    <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                        <div className="rounded-2xl border border-[#00D995]/20 bg-[#080D0A] px-6 py-12 text-center sm:px-12">
+                            <h2 className="text-3xl font-bold sm:text-4xl">
+                                Ready to access more?
+                            </h2>
+                            <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-zinc-400">
+                                Create your EspritAccess account and explore digital services
+                                and resources from one convenient platform.
+                            </p>
+                            <Link
+                                to="/auth"
+                                className="mt-7 inline-flex items-center gap-2 rounded-lg bg-[#00D995] px-7 py-3.5 text-sm font-bold text-black transition hover:bg-[#00BD83]"
+                            >
+                                Get Started <ArrowRight size={17} />
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+
+            {/* Footer */}
+            <footer className="border-t border-white/10 bg-black">
+                <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
+
+                    <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
+
+                        <div>
+                            <Link to="/" className="flex items-center gap-2">
+                                <img
+                                    src="/favicon.png"
+                                    alt=""
+                                    className="h-9 w-9 object-contain"
+                                />
+                                <span className="text-lg font-bold">
+                                    Esprit<span className="text-[#00D995]">Access</span>
+                                </span>
+                            </Link>
+                            <p className="mt-4 max-w-xs text-sm leading-6 text-zinc-500">
+                                Your gateway to digital access, connectivity and useful online
+                                resources.
+                            </p>
+                        </div>
+
+                        <div>
+                            <h3 className="text-sm font-bold">Explore</h3>
+                            <div className="mt-4 flex flex-col gap-3 text-sm text-zinc-500">
+                                <a href="#services" className="hover:text-[#00D995]">
+                                    Our Services
+                                </a>
+                                <a href="#why-esprit" className="hover:text-[#00D995]">
+                                    Why EspritAccess
+                                </a>
+                                <a href="#pricing" className="hover:text-[#00D995]">
+                                    VPN Pricing
+                                </a>
+                                <a href="#faq" className="hover:text-[#00D995]">
+                                    Frequently Asked Questions
+                                </a>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 className="text-sm font-bold">Help & Support</h3>
+                            <div className="mt-4 flex flex-col gap-3 text-sm text-zinc-500">
+                                <a
+                                    href={`mailto:${SUPPORT_EMAIL}`}
+                                    className="flex items-center gap-2 hover:text-[#00D995]"
+                                >
+                                    <Mail size={15} />
+                                    {SUPPORT_EMAIL}
+                                </a>
+                                <Link to="/setup-guide" className="hover:text-[#00D995]">
                                     VPN Setup Guide
                                 </Link>
-                                <Link to="/faq" className="transition hover:text-[#00F59B]">
-                                    FAQ
-                                </Link>
-                                <Link to="/privacy" className="transition hover:text-[#00F59B]">
+                                <Link to="/privacy" className="hover:text-[#00D995]">
                                     Privacy Policy
                                 </Link>
-                                <Link to="/terms" className="transition hover:text-[#00F59B]">
+                                <Link to="/terms" className="hover:text-[#00D995]">
                                     Terms of Service
                                 </Link>
-                                <Link
-                                    to="/refund-policy"
-                                    className="transition hover:text-[#00F59B]"
-                                >
+                                <Link to="/refund-policy" className="hover:text-[#00D995]">
                                     Refund Policy
                                 </Link>
                             </div>
                         </div>
-                    </footer>
-                </ScrollFloat>
-            </main>
+
+                    </div>
+
+                    <div className="mt-10 flex flex-col justify-between gap-3 border-t border-white/10 pt-6 text-xs text-zinc-600 sm:flex-row">
+                        <p>© {new Date().getFullYear()} EspritAccess. All rights reserved.</p>
+                        <p>Your Gateway to Digital Access.</p>
+                    </div>
+
+                </div>
+            </footer>
         </div>
     );
 }

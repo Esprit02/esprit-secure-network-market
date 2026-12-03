@@ -5,6 +5,7 @@ import {
   Scripts,
   createRootRoute,
 } from "@tanstack/react-router";
+
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -25,7 +26,7 @@ export const Route = createRootRoute({
       },
       {
         name: "theme-color",
-        content: "#040711",
+        content: "#000000",
       },
       {
         property: "og:title",
@@ -54,7 +55,10 @@ export const Route = createRootRoute({
       },
     ],
     links: [
-      { rel: "stylesheet", href: appCss },
+      {
+        rel: "stylesheet",
+        href: appCss,
+      },
       {
         rel: "icon",
         type: "image/png",
@@ -66,16 +70,18 @@ export const Route = createRootRoute({
       },
     ],
   }),
+
   component: RootLayout,
 });
 
 function RootLayout() {
   return (
-    <html lang="en" className="dark bg-[#040711]">
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
-      <body className="min-h-screen overflow-x-hidden bg-[#040711] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+      <body className="min-h-screen overflow-x-hidden bg-black text-white antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
         <Outlet />
         <Scripts />
       </body>
